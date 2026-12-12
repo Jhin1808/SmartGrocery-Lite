@@ -1,11 +1,12 @@
-import { useEffect, useMemo, useState, useCallback } from "react";
+import { useEffect, useMemo, useState, useRef } from "react";
 import { useParams, useLocation, Link, useNavigate } from "react-router-dom";
 import { useAuth } from "./AuthContext";
-import { isDemo, subscribeDemo } from "../demo";
+import { isDemo, subscribeDemo, demoGetItems, demoGetLists } from "../demo";
 import {
-  safeGetItems, safeAddItem, safeDeleteItem, safeUpdateItem, safeGetLists,
+  safeAddItem, safeDeleteItem, safeUpdateItem,
 } from "../apiSafe";
-import { FEATURE_CATALOG } from "../api";
+import { createListSession } from "./listSession";
+import { FEATURE_CATALOG, apiGetItems, apiGetLists } from "../api";
 import CategoryBadge, { categoryColor, categoryIcon } from "../components/CategoryBadge";
 import WeightDisplay from "../components/WeightDisplay";
 import PriceDisplay from "../components/PriceDisplay";
@@ -67,11 +68,12 @@ const ExpiryDot = ({ expiry }) => {
   return <span className="lm-dot lm-dot--ok" />;
 };
 
-function IconBtn({ icon, label, onClick, danger }) {
+function IconBtn({ icon, label, onClick, danger, disabled }) {
   return (
     <button
       type="button"
       onClick={onClick}
+      disabled={disabled}
       className={`btn ${danger ? "btn-ghost-danger" : "btn-ghost"} btn-sm btn-icon`}
       aria-label={label}
       title={label}
@@ -138,15 +140,18 @@ function DemoBanner() {
 
 export default function ListDetail() {
   const { id } = useParams();
+  return <OpenList key={id} id={Number(id)} />;
+}
+
+function OpenList({ id }) {
   const navigate = useNavigate();
   const loc = useLocation();
-  const { user } = useAuth();
   const listNameFromLink = loc.state?.listName;
-  const [listMeta, setListMeta] = useState(null);
+  const session = useRef(null);
+  const [view, setView] = useState({ items: [], loading: true });
+  const { items, meta: listMeta, loading, busy, readError, saveError } = view;
   const listName = listMeta?.name || listNameFromLink || `List #${id}`;
 
-  const [items, setItems] = useState([]);
-  const [loading, setLoading] = useState(true);
   const [draft, setDraft] = useState({ ...EMPTY_DRAFT });
   const [showDetails, setShowDetails] = useState(false);
   const [scannerOpen, setScannerOpen] = useState(false);
@@ -172,41 +177,36 @@ export default function ListDetail() {
     setShowDetails(false);
   };
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      const data = await safeGetItems(Number(id));
-      setItems(Array.isArray(data) ? data : []);
-    } catch (e) {
-      if (e?.status === 401) navigate("/login", { replace: true });
-    } finally {
-      setLoading(false);
-    }
+  const load = () => session.current?.refresh();
+  useEffect(() => {
+    const demo = isDemo();
+    const current = createListSession(id, {
+      items: demo ? demoGetItems : apiGetItems,
+      lists: demo ? demoGetLists : apiGetLists,
+      add: safeAddItem, edit: safeUpdateItem, remove: safeDeleteItem,
+    }, setView, () => navigate("/login", { replace: true }));
+    session.current = current;
+    const refresh = () => {
+      if (!document.hidden) current.refresh();
+    };
+    current.refresh();
+    const unsubscribe = demo ? subscribeDemo(refresh) : null;
+    const timer = demo ? null : window.setInterval(refresh, 30000);
+    window.addEventListener("focus", refresh);
+    window.addEventListener("online", refresh);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      current.close();
+      unsubscribe?.();
+      window.clearInterval(timer);
+      window.removeEventListener("focus", refresh);
+      window.removeEventListener("online", refresh);
+      document.removeEventListener("visibilitychange", refresh);
+    };
   }, [id, navigate]);
 
-  useEffect(() => { load(); }, [load]);
-
-  useEffect(() => {
-    if (!user) return;
-    let alive = true;
-    (async () => {
-      try {
-        const data = await safeGetLists(false);
-        if (!alive) return;
-        setListMeta((Array.isArray(data) ? data : []).find((l) => l.id === Number(id)) || null);
-      } catch {}
-    })();
-    return () => { alive = false; };
-  }, [id, user]);
-
-  useEffect(() => {
-    if (!isDemo()) return;
-    const unsub = subscribeDemo(() => { load(); });
-    return unsub;
-  }, [load]);
-
-  const isOwner = !listMeta || (user && listMeta.owner_id === user.id);
-  const canEdit = isOwner || (listMeta && (listMeta.role === "editor"));
+  const isOwner = listMeta?.role === "owner";
+  const canEdit = isOwner || listMeta?.role === "editor";
 
   const filteredSorted = useMemo(() => {
     let arr = Array.isArray(items) ? [...items] : [];
@@ -238,76 +238,61 @@ export default function ListDetail() {
   const onAdd = async (e) => {
     e.preventDefault();
     if (!draft.name.trim()) return;
-    try {
-      const payload = {
-        name: draft.name.trim(),
-        quantity: Number(draft.quantity || 1),
-        expiry: draft.expiry || null,
-        category: draft.category || undefined,
-        subcategory: draft.subcategory || undefined,
-        weight_value: draft.weight_value != null && draft.weight_value !== "" ? Number(draft.weight_value) : undefined,
-        weight_unit: draft.weight_unit || undefined,
-        brand: draft.brand || undefined,
-        barcode: draft.barcode || undefined,
-        product_image_url: draft.product_image_url || undefined,
-        price: draft.price != null && draft.price !== "" ? Number(draft.price) : undefined,
-        price_source: draft.price != null && draft.price !== "" ? (draft.price_source || "user") : undefined,
-        store_id: draft.store_id || undefined,
-      };
-      const created = await safeAddItem(Number(id), payload);
-      setItems((prev) => [created, ...prev]);
+    const payload = {
+      name: draft.name.trim(),
+      quantity: Number(draft.quantity || 1),
+      expiry: draft.expiry || null,
+      category: draft.category || undefined,
+      subcategory: draft.subcategory || undefined,
+      weight_value: draft.weight_value != null && draft.weight_value !== "" ? Number(draft.weight_value) : undefined,
+      weight_unit: draft.weight_unit || undefined,
+      brand: draft.brand || undefined,
+      barcode: draft.barcode || undefined,
+      product_image_url: draft.product_image_url || undefined,
+      price: draft.price != null && draft.price !== "" ? Number(draft.price) : undefined,
+      price_source: draft.price != null && draft.price !== "" ? (draft.price_source || "user") : undefined,
+      store_id: draft.store_id || undefined,
+    };
+    if (await session.current.add(payload)) {
       setDraft({ ...EMPTY_DRAFT });
       setShowDetails(false);
-    } catch (e) {
-      if (e?.status === 401) navigate("/login", { replace: true });
     }
   };
 
   const startEdit = (it) => {
     setEditingId(it.id);
-    setEdit({ name: it.name, quantity: it.quantity, expiry: it.expiry || "" });
+    setEdit({ original: it, name: it.name, quantity: it.quantity, expiry: it.expiry || "" });
   };
   const cancelEdit = () => { setEditingId(null); setEdit({ name: "", quantity: 1, expiry: "" }); };
-  const saveEdit = async (itId) => {
-    try {
-      const patch = { name: edit.name.trim(), quantity: Number(edit.quantity || 1), expiry: edit.expiry || null };
-      const updated = await safeUpdateItem(itId, patch);
-      setItems((prev) => prev.map((x) => (x.id === itId ? updated : x)));
-      cancelEdit();
-    } catch (e) {
-      if (e?.status === 401) navigate("/login", { replace: true });
+  const saveEdit = async (itemId) => {
+    if (!edit.name.trim()) return;
+    const patch = { name: edit.name.trim(), quantity: Number(edit.quantity || 1), expiry: edit.expiry || null };
+    // Leave fields changed by another shopper alone unless edited here.
+    for (const key of Object.keys(patch)) {
+      if (patch[key] === (edit.original[key] ?? null)) delete patch[key];
     }
+    if (!Object.keys(patch).length || await session.current.edit(itemId, patch)) cancelEdit();
   };
 
   const onDelete = (it) => setConfirmDel(it);
   const doDelete = async () => {
     if (!confirmDel) return;
-    try {
-      await safeDeleteItem(confirmDel.id);
-      setItems((prev) => prev.filter((x) => x.id !== confirmDel.id));
-      if (editingId === confirmDel.id) cancelEdit();
-    } catch (e) {
-      if (e?.status === 401) navigate("/login", { replace: true });
-    } finally {
-      setConfirmDel(null);
-    }
+    setConfirmDel(null);
+    if (await session.current.remove(confirmDel.id) && editingId === confirmDel.id) cancelEdit();
   };
 
-  const togglePurchased = async (it) => {
-    if (!canEdit) return;
-    setItems((prev) => prev.map((x) => (x.id === it.id ? { ...x, purchased: !x.purchased } : x)));
-    try { await safeUpdateItem(it.id, { purchased: !it.purchased }); } catch {}
-  };
+  const togglePurchased = (it) => session.current.edit(it.id, { purchased: !it.purchased });
 
   const clearAll = async () => {
     setConfirmClear(false);
-    await Promise.all(items.map((i) => safeDeleteItem(i.id).catch(() => null)));
-    setItems([]);
-    cancelEdit();
+    if (await session.current.clear(confirmClear)) cancelEdit();
   };
 
   return (
     <div className="lm-container grocery-workspace workspace-detail" style={{ maxWidth: 980 }}>
+      {readError && <div role="alert" className="alert alert-warning">{readError} <button type="button" className="btn btn-link" onClick={load}>Retry</button></div>}
+      {saveError && <div role="alert" className="alert alert-danger">{saveError}</div>}
+      {busy && <div role="status">Saving…</div>}
       <div className="lm-hero">
         <Link to="/lists" style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 13, fontWeight: 600, color: "var(--text-secondary)", textDecoration: "none", marginBottom: 8 }}>
           <i className="bi bi-arrow-left" /> Back to lists
@@ -321,7 +306,7 @@ export default function ListDetail() {
             <div style={{ fontSize: 13, color: "var(--text-muted)", display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
               <span>{items.length} items</span>
               {listMeta?.shared && <span className="lm-badge lm-badge--brand"><i className="bi bi-people-fill" /> Shared</span>}
-              {!isOwner && listMeta && <span className="lm-badge">Viewer</span>}
+              {!isOwner && listMeta && <span className="lm-badge">{canEdit ? "Editor" : "Viewer"}</span>}
             </div>
           </div>
         </div>
@@ -345,7 +330,7 @@ export default function ListDetail() {
               <i className="bi bi-arrow-clockwise" />
             </button>
             {canEdit && items.length > 0 && (
-              <button type="button" className="btn btn-ghost-danger btn-sm" onClick={() => setConfirmClear(true)}>
+              <button type="button" className="btn btn-ghost-danger btn-sm" disabled={busy} onClick={() => setConfirmClear(items.map(item => item.id))}>
                 <i className="bi bi-trash3" /> Clear all
               </button>
             )}
@@ -367,6 +352,7 @@ export default function ListDetail() {
 
           {!shoppingMode && canEdit && (
             <form onSubmit={onAdd}>
+              <fieldset disabled={busy}>
               <div className="workspace-add-grid">
                 <ItemTypeahead
                   value={draft.name}
@@ -514,6 +500,7 @@ export default function ListDetail() {
                   </div>
                 </div>
               )}
+              </fieldset>
             </form>
           )}
 
@@ -545,7 +532,7 @@ export default function ListDetail() {
             </button>
           </div>
 
-          {loading ? (
+          {readError && !listMeta ? null : loading ? (
             <div className="lm-empty" style={{ padding: "32px 12px" }}>
               <div className="lm-empty__art"><span className="lm-spinner lm-spinner--lg" /></div>
               <p className="lm-empty__title">Loading items…</p>
@@ -566,7 +553,7 @@ export default function ListDetail() {
                       type="button"
                       onClick={() => togglePurchased(it)}
                       className={"lm-item__check" + (it.purchased ? " is-checked" : "")}
-                      disabled={!canEdit}
+                      disabled={!canEdit || busy}
                       aria-pressed={!!it.purchased}
                       aria-label={`${it.purchased ? "Mark unpurchased" : "Mark purchased"}: ${it.name}`}
                     >
@@ -665,13 +652,13 @@ export default function ListDetail() {
                     <div className="lm-item__actions">
                       {isEd ? (
                         <>
-                          <IconBtn icon="bi-check-lg" label="Save" onClick={() => saveEdit(it.id)} />
+                          <IconBtn icon="bi-check-lg" label="Save" disabled={busy || !canEdit} onClick={() => saveEdit(it.id)} />
                           <IconBtn icon="bi-x-lg" label="Cancel" onClick={cancelEdit} />
                         </>
                       ) : (
                         <>
-                          <IconBtn icon="bi-pencil" label="Edit" onClick={() => startEdit(it)} disabled={!canEdit} />
-                          <IconBtn icon="bi-trash3" label="Delete" onClick={() => onDelete(it)} disabled={!canEdit} danger />
+                          <IconBtn icon="bi-pencil" label="Edit" onClick={() => startEdit(it)} disabled={!canEdit || busy} />
+                          <IconBtn icon="bi-trash3" label="Delete" onClick={() => onDelete(it)} disabled={!canEdit || busy} danger />
                         </>
                       )}
                     </div>
@@ -687,7 +674,8 @@ export default function ListDetail() {
                   className={"lm-shop-card" + (it.purchased ? " is-purchased" : "")}
                   onClick={() => togglePurchased(it)}
                   role="button"
-                  tabIndex={0}
+                  aria-disabled={!canEdit || busy}
+                  tabIndex={canEdit && !busy ? 0 : -1}
                   onKeyDown={(e) => {
                     if (e.key === " " || e.key === "Enter") {
                       e.preventDefault();
@@ -742,7 +730,7 @@ export default function ListDetail() {
       </div>
 
       <ConfirmModal
-        open={confirmClear}
+        open={Boolean(confirmClear)}
         onClose={() => setConfirmClear(false)}
         onConfirm={clearAll}
         title="Clear all items?"

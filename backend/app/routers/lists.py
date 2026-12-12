@@ -101,7 +101,7 @@ def read_lists(
         .where(
             and_(
                 ListShare.user_id == current_user.id,
-                True_() if include_hidden else (ListShare.hidden == False),
+                true() if include_hidden else (ListShare.hidden == False),
             )
         )
     ).all()
@@ -276,7 +276,7 @@ def update_item(
         item.name = payload.name or item.name
     if payload.quantity is not None:
         item.quantity = payload.quantity
-    if payload.expiry is not None:
+    if "expiry" in payload.model_fields_set:
         item.expiry = payload.expiry
     if payload.description is not None:
         # allow clearing description with empty string
