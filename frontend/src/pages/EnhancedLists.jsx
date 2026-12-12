@@ -1,16 +1,16 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useRef } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../pages/AuthContext";
-import { isDemo, subscribeDemo } from "../demo";
+import { isDemo, subscribeDemo, demoGetItems, demoGetLists } from "../demo";
 import {
-  safeGetLists, safeGetItems, safeGetShares,
+  safeGetShares,
   safeAddItem, safeUpdateItem, safeDeleteItem,
   safeCreateList, safeRenameList, safeDeleteList,
   safeHideList, safeUnhideList,
   safeAddShare, safeUpdateShare, safeRevokeShare,
   safeGetShareLink,
 } from "../apiSafe";
-import { FEATURE_CATALOG } from "../api";
+import { FEATURE_CATALOG, apiGetItems, apiGetLists } from "../api";
 import CategoryBadge, { categoryColor, categoryIcon } from "../components/CategoryBadge";
 import WeightDisplay from "../components/WeightDisplay";
 import PriceDisplay from "../components/PriceDisplay";
@@ -461,7 +461,13 @@ export default function EnhancedLists() {
   const toggleSortDir = () => setListSort((s) => ({ ...s, dir: s.dir === "asc" ? "desc" : "asc" }));
 
   const [itemsByList, setItemsByList] = useState({});
-  const [loadingItems, setLoadingItems] = useState(new Set());
+  const [loadingId, setLoadingId] = useState(null);
+  const [loadError, setLoadError] = useState("");
+  const [itemError, setItemError] = useState("");
+  const [retry, setRetry] = useState(0);
+  const [adding, setAdding] = useState(false);
+  const pending = useRef(new Set());
+  const revision = useRef({});
   const [newListName, setNewListName] = useState("");
   const [creating, setCreating] = useState(false);
   const [drafts, setDrafts] = useState({});
@@ -552,7 +558,7 @@ export default function EnhancedLists() {
     });
   }, [selectedId, itemsByList, filters, sortBy, shoppingMode, hidePurchased, categoryFilter]);
 
-  const loading = selectedId && loadingItems.has(selectedId);
+  const loading = selectedId && loadingId === selectedId;
   const totalItems = (id) => itemsByList[id]?.length ?? 0;
   const pendingItems = (id) => (itemsByList[id]?.filter((i) => !i.purchased).length ?? 0);
   const viewItemsCount = (items, cat) => {
@@ -610,18 +616,16 @@ export default function EnhancedLists() {
   };
   const dismissToast = (id) => setToasts((t) => t.filter((x) => x.id !== id));
 
+  const readLists = isDemo() ? demoGetLists : apiGetLists;
   const refreshAll = async () => {
     try {
-      const data = await safeGetLists(showHidden);
+      const data = await readLists(showHidden);
       const arr = Array.isArray(data) ? data : [];
       setLists(arr);
-      setSelectedId((prev) => prev ?? (arr[0]?.id || null));
-      if (arr[0] && !itemsByList[arr[0].id]) {
-        const items = await safeGetItems(arr[0].id);
-        setItemsByList((m) => ({ ...m, [arr[0].id]: Array.isArray(items) ? items : [] }));
-      }
+      setSelectedId(prev => arr.some(list => list.id === prev) ? prev : arr[0]?.id ?? null);
+      setLoadError("");
     } catch (e) {
-      pushToast({ message: e.message || "Failed to load lists", variant: "danger" });
+      setLoadError("Couldn’t load your lists. Check your connection and retry.");
     } finally {
       setIsLoading(false);
     }
@@ -640,20 +644,45 @@ export default function EnhancedLists() {
   }, [showHidden]);
 
   useEffect(() => {
-    const loadItems = async () => {
-      if (!selectedId || itemsByList[selectedId]) return;
+    setItemError("");
+    if (!selectedId) return;
+    let active = true;
+    let reading = false;
+    const refresh = async () => {
+      if (reading || document.hidden) return;
+      reading = true;
+      const before = revision.current[selectedId];
       try {
-        setLoadingItems((s) => new Set(s).add(selectedId));
-        const items = await safeGetItems(selectedId);
-        setItemsByList((m) => ({ ...m, [selectedId]: Array.isArray(items) ? items : [] }));
-      } catch (e) {
-        pushToast({ message: e.message || "Failed to load items", variant: "danger" });
+        const items = await (isDemo() ? demoGetItems(selectedId) : apiGetItems(selectedId));
+        if (!active || revision.current[selectedId] !== before) return;
+        if (!Array.isArray(items)) throw new Error("Invalid items");
+        setItemsByList(m => ({ ...m, [selectedId]: items }));
+        setItemError("");
+      } catch (error) {
+        if (!active) return;
+        if ([401, 403, 404].includes(error.status)) {
+          setItemsByList(m => ({ ...m, [selectedId]: [] }));
+        }
+        setItemError("Couldn’t refresh items. Check your connection or list access.");
       } finally {
-        setLoadingItems((s) => { const n = new Set(s); n.delete(selectedId); return n; });
+        if (active) setLoadingId(null);
+        reading = false;
       }
     };
-    loadItems();
-  }, [selectedId, itemsByList]);
+    setLoadingId(selectedId);
+    refresh();
+    const timer = isDemo() ? null : window.setInterval(refresh, 30000);
+    window.addEventListener("focus", refresh);
+    window.addEventListener("online", refresh);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      window.removeEventListener("focus", refresh);
+      window.removeEventListener("online", refresh);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [selectedId, retry]);
 
   const onCreateList = async (e) => {
     e.preventDefault();
@@ -666,7 +695,7 @@ export default function EnhancedLists() {
         ? { hidden: false, owner_id: me?.id, name: nm, ...created }
         : null;
       setNewListName("");
-      const data = await safeGetLists(showHidden);
+      const data = await readLists(showHidden);
       const refreshed = Array.isArray(data) ? data : [];
       const nextLists = createdList && !refreshed.some((list) => list.id === createdList.id)
         ? [createdList, ...refreshed]
@@ -690,7 +719,8 @@ export default function EnhancedLists() {
     if (!selectedId) return;
     const draft = drafts[selectedId] || {};
     const nm = (draft.name || "").trim();
-    if (!nm) return;
+    if (!nm || adding || !canEdit) return;
+    setAdding(true);
     try {
       const payload = {
         name: nm,
@@ -709,11 +739,14 @@ export default function EnhancedLists() {
         store_id: draft.store_id || undefined,
       };
       const item = await safeAddItem(selectedId, payload);
+      revision.current[selectedId] = (revision.current[selectedId] || 0) + 1;
       setItemsByList((m) => ({ ...m, [selectedId]: [item, ...(m[selectedId] || [])] }));
-      setDrafts((d) => ({ ...d, [selectedId]: { ...EMPTY_DRAFT } }));
+      setDrafts(d => d[selectedId] === draft ? { ...d, [selectedId]: { ...EMPTY_DRAFT } } : d);
       setShowDetails(false);
     } catch (e) {
       pushToast({ message: e.message || "Couldn't add item", variant: "danger" });
+    } finally {
+      setAdding(false);
     }
   };
 
@@ -723,6 +756,7 @@ export default function EnhancedLists() {
     if (!item) return;
     try {
       await safeDeleteItem(item.id);
+      revision.current[selectedId] = (revision.current[selectedId] || 0) + 1;
       setItemsByList((m) => ({ ...m, [selectedId]: (m[selectedId] || []).filter((i) => i.id !== item.id) }));
       setEditing((s) => { const n = new Set(s); n.delete(item.id); return n; });
       setEditDrafts(({ [item.id]: _, ...rest }) => rest);
@@ -734,7 +768,7 @@ export default function EnhancedLists() {
 
   const startEdit = (it) => {
     setEditing((s) => new Set(s).add(it.id));
-    setEditDrafts((d) => ({ ...d, [it.id]: { name: it.name, quantity: it.quantity, expiry: it.expiry || "", description: it.description || "" } }));
+    setEditDrafts((d) => ({ ...d, [it.id]: { original: it, name: it.name, quantity: it.quantity, expiry: it.expiry || "", description: it.description || "" } }));
   };
   const cancelEdit = (id) => {
     setEditing((s) => { const n = new Set(s); n.delete(id); return n; });
@@ -745,7 +779,13 @@ export default function EnhancedLists() {
     const draft = editDrafts[id];
     const patch = { name: draft.name, quantity: Number(draft.quantity), expiry: draft.expiry ? draft.expiry : null, description: typeof draft.description === "string" ? draft.description : undefined };
     try {
+      for (const field of Object.keys(patch)) {
+        const original = draft.original[field] ?? (field === "description" ? "" : null);
+        if (patch[field] === original) delete patch[field];
+      }
+      if (!Object.keys(patch).length) return cancelEdit(id);
       const updated = await safeUpdateItem(id, patch);
+      revision.current[selectedId] = (revision.current[selectedId] || 0) + 1;
       setItemsByList((m) => ({ ...m, [selectedId]: (m[selectedId] || []).map((x) => (x.id === id ? updated : x)) }));
       cancelEdit(id);
     } catch (e) {
@@ -767,7 +807,7 @@ export default function EnhancedLists() {
     }
     try {
       await safeRenameList(selectedId, newName);
-      const data = await safeGetLists(showHidden);
+      const data = await readLists(showHidden);
       setLists(Array.isArray(data) ? data : []);
       pushToast({ message: "List renamed", variant: "success" });
       setRenameOpen(false);
@@ -783,7 +823,7 @@ export default function EnhancedLists() {
       await safeDeleteList(selectedId);
       pushToast({ message: "List deleted", variant: "success" });
       setSelectedId(null);
-      const data = await safeGetLists(showHidden);
+      const data = await readLists(showHidden);
       setLists(Array.isArray(data) ? data : []);
     } catch (e) { pushToast({ message: e.message || "Couldn't delete list", variant: "danger" }); }
   };
@@ -795,7 +835,7 @@ export default function EnhancedLists() {
       if (!sel) return;
       if (sel.hidden) { await safeUnhideList(selectedId); pushToast({ message: "List unhidden", variant: "success" }); }
       else { await safeHideList(selectedId); pushToast({ message: "List hidden", variant: "success" }); }
-      const data = await safeGetLists(showHidden);
+      const data = await readLists(showHidden);
       setLists(Array.isArray(data) ? data : []);
     } catch (e) { pushToast({ message: e.message || "Action failed", variant: "danger" }); }
   };
@@ -808,36 +848,29 @@ export default function EnhancedLists() {
     setSelectedId(null);
   };
 
-  const togglePurchased = async (item) => {
-    if (!canEdit) return;
-    const prev = !!item.purchased;
-    setItemsByList((m) => ({ ...m, [selectedId]: (m[selectedId] || []).map((x) => (x.id === item.id ? { ...x, purchased: !prev } : x)) }));
-    pushToast({
-      message: prev ? "Marked as still needed" : `Got "${item.name}"`,
-      variant: "success",
-      action: {
-        label: "Undo",
-        onClick: async () => {
-          try {
-            const updated = await safeUpdateItem(item.id, { purchased: prev });
-            setItemsByList((m) => ({
-              ...m,
-              [selectedId]: (m[selectedId] || []).map((x) => (x.id === item.id ? updated : x)),
-            }));
-          } catch (e) {
-            pushToast({ message: e.message || "Failed to revert", variant: "danger" });
-          }
-        },
-      },
-    });
+  const setPurchased = async (item, purchased, offerUndo = true) => {
+    if (!canEdit || pending.current.has(item.id)) return;
+    pending.current.add(item.id);
     try {
-      const updated = await safeUpdateItem(item.id, { purchased: !prev });
-      setItemsByList((m) => ({ ...m, [selectedId]: (m[selectedId] || []).map((x) => (x.id === item.id ? updated : x)) }));
-    } catch (err) {
-      setItemsByList((m) => ({ ...m, [selectedId]: (m[selectedId] || []).map((x) => (x.id === item.id ? { ...x, purchased: prev } : x)) }));
-      pushToast({ message: err.message || "Couldn't update", variant: "danger" });
+      const updated = await safeUpdateItem(item.id, { purchased });
+      if (!updated) throw new Error("Item unavailable");
+      revision.current[selectedId] = (revision.current[selectedId] || 0) + 1;
+      setItemsByList(m => ({
+        ...m,
+        [selectedId]: (m[selectedId] || []).map(x => x.id === item.id ? updated : x),
+      }));
+      if (offerUndo) pushToast({
+        message: purchased ? `Got "${item.name}"` : "Marked as still needed",
+        variant: "success",
+        action: { label: "Undo", onClick: () => setPurchased(item, !purchased, false) },
+      });
+    } catch (error) {
+      pushToast({ message: error.message || "Couldn’t save purchase", variant: "danger" });
+    } finally {
+      pending.current.delete(item.id);
     }
   };
+  const togglePurchased = item => setPurchased(item, !item.purchased);
 
   const openShare = async (listId) => {
     const id = listId || selectedId;
@@ -957,6 +990,7 @@ export default function EnhancedLists() {
 
   return (
     <div className="lm-container grocery-workspace">
+      {loadError && <div className="alert alert-warning" role="alert">{loadError} <button className="btn btn-link" onClick={refreshAll}>Retry</button></div>}
       <DemoBanner />
       <div className="workspace-heading">
         <div>
@@ -1161,6 +1195,7 @@ export default function EnhancedLists() {
             </div>
           )}
           <div className="lm-card__body workspace-content-body">
+            {itemError && <div className="alert alert-warning" role="alert">{itemError} <button className="btn btn-link" onClick={() => setRetry(n => n + 1)}>Retry</button></div>}
             {!selectedId ? (
               <div className="lm-empty">
                 <div className="lm-empty__art"><i className="bi bi-arrow-left-circle" /></div>
@@ -1255,7 +1290,7 @@ export default function EnhancedLists() {
                         <button
                           type="submit"
                           className="btn btn-primary"
-                          disabled={!canEdit || !(drafts[selectedId]?.name || "").trim()}
+                          disabled={adding || !canEdit || !(drafts[selectedId]?.name || "").trim()}
                           style={{ height: 40 }}
                         >
                           <i className="bi bi-plus-lg" /> Add
