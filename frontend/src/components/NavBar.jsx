@@ -63,6 +63,11 @@ function Avatar({ user, size = 32 }) {
 function UserMenu({ user, onLogout }) {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
+  const links = [
+    ...(FEATURE_KROGER ? [{ to: "/stores", icon: "bi-shop", label: "Stores" }] : []),
+    ...(FEATURE_RECIPES ? [{ to: "/recipes", icon: "bi-journal-text", label: "Recipes" }] : []),
+    ...(FEATURE_TEMPLATES ? [{ to: "/templates", icon: "bi-collection", label: "Templates" }] : []),
+  ];
 
   useEffect(() => {
     if (!open) return;
@@ -86,7 +91,7 @@ function UserMenu({ user, onLogout }) {
         onClick={() => setOpen((v) => !v)}
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label="Account menu"
+        aria-label="Tools and account menu"
         style={{ padding: 4, borderRadius: 999 }}
       >
         <Avatar user={user} size={32} />
@@ -111,6 +116,12 @@ function UserMenu({ user, onLogout }) {
             </div>
           </div>
           <div className="lm-menu__divider" />
+          {links.map(link => (
+            <NavLink key={link.to} to={link.to} className="lm-menu__item" role="menuitem" onClick={() => setOpen(false)}>
+              <i className={`bi ${link.icon}`} aria-hidden="true" /> {link.label}
+            </NavLink>
+          ))}
+          {links.length > 0 && <div className="lm-menu__divider" />}
           <NavLink to="/account" className="lm-menu__item" role="menuitem" onClick={() => setOpen(false)}>
             <i className="bi bi-person" /> Profile
           </NavLink>
@@ -149,29 +160,16 @@ export default function NavBar() {
     }
   };
 
-  const links = [
-    { to: "/lists", icon: "bi-list-check", label: "Lists" },
-    ...(FEATURE_KROGER ? [{ to: "/stores", icon: "bi-shop", label: "Stores" }] : []),
-    ...(FEATURE_RECIPES ? [{ to: "/recipes", icon: "bi-journal-text", label: "Recipes" }] : []),
-    ...(FEATURE_TEMPLATES ? [{ to: "/templates", icon: "bi-collection", label: "Templates" }] : []),
-  ];
-
   return (
     <header className="lm-nav" role="banner">
       <div className="lm-nav__inner">
         <Brand />
         {user && (
           <nav className="lm-nav__links" aria-label="Primary">
-            {links.map((l) => (
-              <NavLink
-                key={l.to}
-                to={l.to}
-                className={({ isActive }) => "lm-nav__link" + (isActive ? " active" : "")}
-              >
-                <i className={`bi ${l.icon}`} aria-hidden="true" />
-                <span>{l.label}</span>
-              </NavLink>
-            ))}
+            <NavLink to="/lists" className={({ isActive }) => "lm-nav__link" + (isActive ? " active" : "")}>
+              <i className="bi bi-list-check" aria-hidden="true" />
+              <span>Lists</span>
+            </NavLink>
           </nav>
         )}
 
