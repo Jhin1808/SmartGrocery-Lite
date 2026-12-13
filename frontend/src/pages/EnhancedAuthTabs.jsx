@@ -1,3 +1,4 @@
+import BrandMark from "../components/BrandMark";
 import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate, Link } from "react-router-dom";
 import { pendingDemo } from "../demoTransfer";
@@ -17,22 +18,6 @@ const AUTH_ERRORS = {
   google_unavailable: "Google sign-in is temporarily unavailable. Please try again later or sign in with your email.",
   session_missing: "Google sign-in finished, but your session could not be saved. Please try again. If this continues, contact support.",
 };
-
-function BrandMark({ size = 32 }) {
-  return (
-    <span
-      className="lm-mark"
-      style={{ width: size, height: size, fontSize: Math.round(size * 0.45) }}
-      aria-hidden="true"
-    >
-      <svg viewBox="0 0 24 24" width={Math.round(size * 0.55)} height={Math.round(size * 0.55)} fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M3 3h2l2.4 12.3a2 2 0 0 0 2 1.7h8.5a2 2 0 0 0 2-1.6L21 8H6" />
-        <circle cx="9" cy="20" r="1.4" />
-        <circle cx="18" cy="20" r="1.4" />
-      </svg>
-    </span>
-  );
-}
 
 function PasswordField({ id, value, onChange, placeholder, show, onToggle, disabled, autoComplete, name }) {
   return (

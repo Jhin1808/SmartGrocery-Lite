@@ -1,3 +1,4 @@
+import BrandMark from "../components/BrandMark";
 import GroceryImport from "../components/GroceryImport";
 import { groupGroceries } from "../groceries";
 import { useEffect, useRef, useState, Fragment } from "react";
@@ -58,7 +59,7 @@ export default function DemoLists() {
   return (
     <div className="simple-demo">
       <header className="simple-demo-header">
-        <span className="simple-demo-brand">ToBuyLists</span>
+        <span className="simple-demo-brand"><BrandMark /> ToBuyLists</span>
         <button type="button" className="simple-demo-link" onClick={leaveDemo}>Exit guest list</button>
       </header>
       <main className="simple-demo-main">
