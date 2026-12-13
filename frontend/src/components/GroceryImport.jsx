@@ -106,14 +106,16 @@ export default function GroceryImport({ onAdd, existing, onDone }) {
         <button type="button" disabled={!!busy} onClick={() => { setOpen(!open); setNotice(""); }}>
           <i className="bi bi-clipboard" /> {open ? "Close import" : "Paste list"}
         </button>
-        {!rows.length && <button type="button" disabled={!!busy} onClick={() => photo.current.click()}>
-          <i className="bi bi-camera" /> Scan photo
-        </button>}
         <input hidden ref={photo} type="file" accept="image/*" aria-label="Choose grocery photo" onChange={scan} />
       </div>
       {open && (!rows.length ? (
         <>
-          <p>One item per line or separate with commas. Photos are read on this device. English print works best.</p>
+          <p>Paste one item per line or separate with commas. For handwriting, select and copy the text from your phone’s photo app first.</p>
+          <details style={{ marginBottom: 12 }}>
+            <summary>Printed photo import (experimental)</summary>
+            <p>Use clear printed English. Handwriting is unreliable. Check every line before adding. Your photo stays on your device.</p>
+            <button type="button" disabled={!!busy} onClick={() => photo.current.click()}>Choose printed photo</button>
+          </details>
           <textarea aria-label="Grocery text" rows={5} value={draft} disabled={!!busy}
             placeholder={"2 milk\nChicken breast 2 lb\nAvocados x3"} onChange={e => setDraft(e.target.value)} />
           <button type="button" disabled={!!busy || !draft.trim()} onClick={review}>Review items</button>

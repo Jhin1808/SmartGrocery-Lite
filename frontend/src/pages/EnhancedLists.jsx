@@ -1,3 +1,4 @@
+import QrInvite from "../components/QrInvite";
 import GroceryImport from "../components/GroceryImport";
 import { groupGroceries } from "../groceries";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
@@ -156,7 +157,7 @@ function ConfirmModal({ open, onClose, onConfirm, title, message, confirmLabel =
 }
 
 function ShareSheet({
-  open, onClose, listName,
+  open, onClose, listName, listId,
   shares, shareEmail, setShareEmail, shareRole, setShareRole,
   shareLink, copied, onCopyLink, onNativeShare,
   onSubmit, busy, canShare,
@@ -204,6 +205,7 @@ function ShareSheet({
         </div>
 
         <div className="lm-modal__body" style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+          {canShare && <QrInvite key={listId} listId={listId} />}
           {!canShare && (
             <div className="lm-alert" role="alert" style={{
               padding: "10px 14px", borderRadius: "var(--radius-md)",
@@ -1682,6 +1684,7 @@ export default function EnhancedLists() {
         open={shareOpen}
         onClose={closeShare}
         listName={shareListName}
+        listId={shareListId}
         shares={shares}
         shareEmail={shareEmail}
         setShareEmail={setShareEmail}

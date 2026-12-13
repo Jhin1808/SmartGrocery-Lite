@@ -277,7 +277,7 @@ export default function EnhancedAuthTabs() {
         {pendingDemo() && <p className="auth-kept-draft" role="status">Your guest list is waiting. Sign in or create an account to save it.</p>}
         <section className="auth-demo-entry" aria-labelledby="auth-demo-title">
           <h2 id="auth-demo-title">Need a quick grocery list?</h2>
-          <p id="auth-demo-description">Paste your notes, scan a list or add items by hand. No sign-in or account needed.</p>
+          <p id="auth-demo-description">Paste your notes or add items by hand. No sign-in or account needed.</p>
           <button type="button" className="btn btn-primary btn-block" onClick={tryDemo}
             disabled={demoLoading || loginLoading || registerLoading}
             aria-describedby="auth-demo-description auth-demo-reset">

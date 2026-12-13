@@ -1,5 +1,12 @@
 # app/routers/lists.py
+import hashlib
+import secrets
+from datetime import datetime, timedelta, timezone
 from typing import Optional
+
+from pydantic import BaseModel, Field
+from sqlalchemy import update
+from sqlalchemy.exc import IntegrityError
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy.orm import Session
@@ -337,6 +344,65 @@ def delete_item(
     db.delete(item)
     db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+class InviteClaim(BaseModel):
+    token: str = Field(pattern=r"^[A-Za-z0-9_-]{43}$")
+
+
+def _invite_hash(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def _set_invite(db, list_id, owner_id, digest=None, expires=None):
+    result = db.execute(update(GroceryList).where(
+        GroceryList.id == list_id, GroceryList.owner_id == owner_id
+    ).values(invite_digest=digest, invite_expires=expires))
+    if not result.rowcount:
+        raise HTTPException(404, "List not found")
+    db.commit()
+
+
+@router.post("/{list_id}/invite")
+def create_invite(list_id: int, response: Response, db: Session = Depends(get_db),
+                  current_user: User = Depends(get_current_user)):
+    token = secrets.token_urlsafe(32)
+    expires = datetime.now(timezone.utc) + timedelta(minutes=5)
+    _set_invite(db, list_id, current_user.id, _invite_hash(token), expires)
+    response.headers["Cache-Control"] = "no-store"
+    return {"token": token, "expires_at": expires}
+
+
+@router.delete("/{list_id}/invite", status_code=204)
+def cancel_invite(list_id: int, db: Session = Depends(get_db),
+                  current_user: User = Depends(get_current_user)):
+    _set_invite(db, list_id, current_user.id)
+    return Response(status_code=204)
+
+
+@router.post("/invites/accept")
+def accept_invite(payload: InviteClaim, db: Session = Depends(get_db),
+                  current_user: User = Depends(get_current_user)):
+    # Consume and grant in one transaction. Only the first claimant gets a row.
+    claim = update(GroceryList).where(
+        GroceryList.invite_digest == _invite_hash(payload.token),
+        GroceryList.invite_expires > datetime.now(timezone.utc),
+        GroceryList.owner_id != current_user.id,
+    ).values(invite_digest=None, invite_expires=None).returning(GroceryList.id)
+    list_id = db.scalar(claim.execution_options(synchronize_session=False))
+    if list_id is None:
+        raise HTTPException(410, "This code is unavailable. Ask the owner for a new one.")
+    share = db.scalar(select(ListShare).filter_by(list_id=list_id, user_id=current_user.id))
+    if share:
+        db.rollback()
+        raise HTTPException(409, "You already have access to this list.")
+    db.add(ListShare(list_id=list_id, user_id=current_user.id, role=ShareRole.viewer))
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(409, "Access changed. Check your lists.")
+    return {"list_id": list_id}
+
 
 # ---------- Sharing (owner-only management) ----------
 
