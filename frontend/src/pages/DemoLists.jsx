@@ -24,6 +24,8 @@ export default function DemoLists() {
   const [resetKey, setResetKey] = useState(0);
   const [notice, setNotice] = useState("");
   const itemInput = useRef(null);
+  const [hideBought, setHideBought] = useState(false);
+  const visibleItems = hideBought ? items.filter(item => !item.purchased) : items;
   const boughtCount = items.filter((item) => item.purchased).length;
   const selectedList = lists.find((list) => list.id === selectedId);
 
@@ -32,11 +34,11 @@ export default function DemoLists() {
     if (!listName.trim()) return;
     const list = demoCreateList(listName.trim());
     setLists(demoGetLists());
-    setSelectedId(list.id);
+    setHideBought(false); setSelectedId(list.id);
     setItems([]);
     setListName("");
     setItemName("");
-    setNotice(`Created ${list.name}. Add your first grocery below.`);
+    setNotice(`Created ${list.name}. Add your first grocery above.`);
     itemInput.current?.focus();
   }
 
@@ -64,7 +66,7 @@ export default function DemoLists() {
       </header>
       <main className="simple-demo-main">
         <h1>A little list goes a long way.</h1>
-        <p className="simple-demo-intro">Paste a note, scan a photo or type an item. Tap groceries to cross them off.</p>
+        <p className="simple-demo-intro">Type an item or paste a list from Notes. Tap groceries to cross them off.</p>
         <p className="simple-demo-note">{guestSaved()
           ? "Saved in this browser. Anyone using this browser can open your guest lists."
           : "Storage unavailable. Your changes may disappear after a refresh."}</p>
@@ -86,22 +88,37 @@ export default function DemoLists() {
                 <label htmlFor="demo-list-picker">Switch list</label>
                 <select id="demo-list-picker" value={selectedId ?? ""} onChange={(event) => {
                   const id = Number(event.target.value);
-                  setSelectedId(id); setItems(demoGetItems(id)); setItemName(""); setNotice("");
+                  setHideBought(false); setSelectedId(id); setItems(demoGetItems(id)); setItemName(""); setNotice("");
                 }}>{lists.map((list) => <option key={list.id} value={list.id}>{list.name}</option>)}</select>
               </div>
             )}
           </div>
           {selectedList ? (
             <>
+              <form onSubmit={addItem} className="simple-demo-add">
+                <label htmlFor="demo-item-name">Add a grocery</label>
+                <div className="simple-demo-input-row">
+                  <input id="demo-item-name" ref={itemInput} value={itemName} onChange={(event) => setItemName(event.target.value)}
+                    placeholder="e.g. Apples" maxLength={100} required />
+                  <button type="submit" disabled={!itemName.trim()}>Add item</button>
+                </div>
+              </form>
               <GroceryImport key={selectedId + "-" + resetKey} existing={items} onAdd={row => {
                 demoAddItem(selectedId, row);
                 setItems(demoGetItems(selectedId));
               }} onDone={() => setGrouped(true)} />
+              <p className="simple-demo-count">
+                {items.length && boughtCount === items.length ? "All done!" : (items.length - boughtCount) + " to buy"} · {boughtCount} bought
+              </p>
+              <div className="shopping-tools">
+              {(boughtCount > 0 || hideBought) && <button type="button" className="simple-demo-link"
+                onClick={() => setHideBought(value => !value)}>{hideBought ? "Show all items" : "Hide bought"}</button>}
               {items.length > 0 && <button type="button" className="simple-demo-link" aria-pressed={grouped}
                 onClick={() => setGrouped(!grouped)}>{grouped ? "Show original order" : "Group by department"}</button>}
-              <p className="simple-demo-instruction">Tap an item to cross it off. Tap again to undo.</p>
+              </div>
+              {visibleItems.length > 0 && <p className="simple-demo-instruction">{hideBought ? "Show all items to undo a check." : "Tap an item to cross it off. Tap again to undo."}</p>}
               {items.length ? (
-                (grouped ? groupGroceries(items) : [{ id: "all", items }]).map(group => (
+                (grouped ? groupGroceries(visibleItems) : [{ id: "all", items: visibleItems }]).map(group => (
                   <Fragment key={group.id}>
                   {group.label && <h3 className="grocery-group">{group.label}</h3>}
                   <ul className="simple-demo-items">
@@ -119,22 +136,14 @@ export default function DemoLists() {
                     </label>
                     <button type="button" className="simple-demo-remove" aria-label={`Remove ${item.name}`} onClick={() => {
                       demoDeleteItem(item.id); setItems(demoGetItems(selectedId)); setNotice(`Removed ${item.name}.`);
-                      itemInput.current?.focus();
+                      if (visibleItems.length === 1) itemInput.current?.focus();
+
                     }}>Remove</button>
                   </li>)}
                 </ul>
                   </Fragment>
                 ))
-              ) : <p className="simple-demo-empty">Your list is ready. Add the first thing you need below.</p>}
-              <form onSubmit={addItem} className="simple-demo-add">
-                <label htmlFor="demo-item-name">Add a grocery</label>
-                <div className="simple-demo-input-row">
-                  <input id="demo-item-name" ref={itemInput} value={itemName} onChange={(event) => setItemName(event.target.value)}
-                    placeholder="e.g. Apples" maxLength={100} required />
-                  <button type="submit" disabled={!itemName.trim()}>Add item</button>
-                </div>
-              </form>
-              <p className="simple-demo-count">{items.length - boughtCount} to buy · {boughtCount} bought</p>
+              ) : <p className="simple-demo-empty">Your list is ready. Add the first thing you need above.</p>}
             </>
           ) : <p className="simple-demo-empty">Give your list a name above to get started.</p>}
         </section>
@@ -144,7 +153,7 @@ export default function DemoLists() {
             clearGuestLists();
             setResetKey(value => value + 1);
             setLists(demoGetLists());
-            setSelectedId(1);
+            setHideBought(false); setSelectedId(1);
             setItems([]);
             setItemName("");
             setListName("");

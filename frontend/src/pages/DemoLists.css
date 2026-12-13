@@ -55,3 +55,12 @@
 .simple-demo .simple-demo-link:hover { color: white; background: #315c48; }
 .simple-demo .simple-demo-note { margin-bottom: 18px; }
 .simple-demo .simple-demo-picker { min-width: 0; }
+
+.simple-demo-paper .simple-demo-add { margin: 8px 0 16px; }
+.simple-demo-paper .simple-demo-count { font-size: 16px; font-weight: 700; color: #24513e; }
+.shopping-tools { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+.simple-demo .shopping-tools button { min-height: 44px; }
+@media (max-width: 540px) {
+  .simple-demo .simple-demo-add input { flex-basis: 120px; }
+  .simple-demo .simple-demo-add button { flex-grow: 0; }
+}
