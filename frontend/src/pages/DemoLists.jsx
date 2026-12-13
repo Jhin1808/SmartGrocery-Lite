@@ -1,4 +1,7 @@
-import { useRef, useState } from "react";
+import GroceryImport from "../components/GroceryImport";
+import { groupGroceries } from "../groceries";
+import { clearGuestLists, guestSaved } from "../demo";
+import { useRef, useState, Fragment } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "./AuthContext";
 import { demoAddItem, demoCreateList, demoDeleteItem, demoGetItems, demoGetLists, demoUpdateItem } from "../demo";
@@ -8,6 +11,7 @@ import "./DemoLists.css";
 export default function DemoLists() {
   const { logout } = useAuth();
   const navigate = useNavigate();
+  const [grouped, setGrouped] = useState(false);
   const [lists, setLists] = useState(() => demoGetLists());
   const [selectedId, setSelectedId] = useState(() => demoGetLists()[0]?.id ?? null);
   const [listName, setListName] = useState("");
@@ -52,12 +56,14 @@ export default function DemoLists() {
     <div className="simple-demo">
       <header className="simple-demo-header">
         <span className="simple-demo-brand">ToBuyLists</span>
-        <button type="button" className="simple-demo-link" onClick={leaveDemo}>Exit demo</button>
+        <button type="button" className="simple-demo-link" onClick={leaveDemo}>Exit guest list</button>
       </header>
       <main className="simple-demo-main">
         <h1>A little list goes a long way.</h1>
-        <p className="simple-demo-intro">Write your groceries down, then tap each one to cross it off as you shop.</p>
-        <p className="simple-demo-note">Demo only. Your changes are temporary and reset when you refresh or leave.</p>
+        <p className="simple-demo-intro">Paste a note, scan a photo or type an item. Tap groceries to cross them off.</p>
+        <p className="simple-demo-note">{guestSaved()
+          ? "Saved in this browser. Anyone using this browser can open your guest lists."
+          : "Storage unavailable. Your changes may disappear after a refresh."}</p>
 
         <form className="simple-demo-create" onSubmit={createList}>
           <label htmlFor="demo-list-name">Create a grocery list</label>
@@ -83,10 +89,19 @@ export default function DemoLists() {
           </div>
           {selectedList ? (
             <>
-              <p className="simple-demo-instruction">Tap a bullet or item to cross it off. Tap again to undo.</p>
+              <GroceryImport key={selectedId} existing={items} onAdd={row => {
+                demoAddItem(selectedId, row);
+                setItems(demoGetItems(selectedId));
+              }} onDone={() => setGrouped(true)} />
+              {items.length > 0 && <button type="button" className="simple-demo-link" aria-pressed={grouped}
+                onClick={() => setGrouped(!grouped)}>{grouped ? "Show original order" : "Group by department"}</button>}
+              <p className="simple-demo-instruction">Tap an item to cross it off. Tap again to undo.</p>
               {items.length ? (
-                <ul className="simple-demo-items">
-                  {items.map((item) => <li key={item.id} className={item.purchased ? "is-bought" : ""}>
+                (grouped ? groupGroceries(items) : [{ id: "all", items }]).map(group => (
+                  <Fragment key={group.id}>
+                  {group.label && <h3 className="grocery-group">{group.label}</h3>}
+                  <ul className="simple-demo-items">
+                  {group.items.map((item) => <li key={item.id} className={item.purchased ? "is-bought" : ""}>
                     <label className="simple-demo-item-toggle">
                       <input type="checkbox" className="simple-demo-check" checked={Boolean(item.purchased)}
                         onChange={(event) => {
@@ -95,7 +110,7 @@ export default function DemoLists() {
                           setItems(demoGetItems(selectedId));
                           setNotice(purchased ? `${item.name} crossed off as bought.` : `${item.name} is back on your list.`);
                         }} />
-                      <span className="simple-demo-item-name">{item.name}</span>
+                      <span className="simple-demo-item-name">{item.name}{item.quantity > 1 && " x" + item.quantity}</span>
                       <span className="simple-demo-item-state">{item.purchased ? "Bought" : ""}</span>
                     </label>
                     <button type="button" className="simple-demo-remove" aria-label={`Remove ${item.name}`} onClick={() => {
@@ -104,6 +119,8 @@ export default function DemoLists() {
                     }}>Remove</button>
                   </li>)}
                 </ul>
+                  </Fragment>
+                ))
               ) : <p className="simple-demo-empty">Your list is ready. Add the first thing you need below.</p>}
               <form onSubmit={addItem} className="simple-demo-add">
                 <label htmlFor="demo-item-name">Add a grocery</label>
@@ -117,6 +134,16 @@ export default function DemoLists() {
             </>
           ) : <p className="simple-demo-empty">Give your list a name above to get started.</p>}
         </section>
+        <button type="button" className="simple-demo-link" onClick={() => {
+          if (!window.confirm("Delete all guest lists from this browser?")) return;
+          try {
+            clearGuestLists();
+            setLists(demoGetLists());
+            setSelectedId(1);
+            setItems([]);
+            setNotice("Guest lists cleared.");
+          } catch { setSaveError("Could not clear guest lists."); }
+        }}>Clear guest lists</button>
         <p role="status" className="simple-demo-status">{notice}</p>
         <section className="simple-demo-keep" aria-labelledby="demo-keep-title">
           <h2 id="demo-keep-title">Make this list yours</h2>

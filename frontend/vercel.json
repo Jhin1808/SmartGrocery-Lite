@@ -200,5 +200,5 @@
       ]
     }
   ],
-  "buildCommand": "node scripts/check-ocr.cjs && npm run build"
+  "buildCommand": "CI=true npm test -- --watchAll=false --runInBand && npm run build"
 }

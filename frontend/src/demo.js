@@ -1,7 +1,14 @@
-// Demo mode — in-memory sample data and a small event bus so every page
-// (Lists, ListDetail, modals, toasts) sees the same state without a backend.
-
 const KEY = "sg-demo";
+const DATA = "tobuylists-guest-v1";
+let saved = true;
+
+export function guestSaved() { return saved; }
+
+export function clearGuestLists() {
+  localStorage.removeItem(DATA);
+  state = buildInitialState();
+  emit();
+}
 
 const SAMPLE_USER = {
   id: 1,
@@ -9,19 +16,6 @@ const SAMPLE_USER = {
   email: "alex@example.com",
   picture: "",
 };
-
-function makeItems(listId) {
-  const map = {
-    1: [{ name: "Milk", quantity: 1 }, { name: "Bread", quantity: 1 }, { name: "Eggs", quantity: 1 }],
-  };
-  return (map[listId] || []).map((it, i) => ({
-    id: listId * 1000 + i + 1,
-    list_id: listId,
-    purchased: false,
-    description: it.description || "",
-    ...it,
-  }));
-}
 
 const SAMPLE_LISTS = [
   {
@@ -41,28 +35,42 @@ let state = null;
 const subscribers = new Set();
 
 function buildInitialState() {
-  const itemsByList = {};
-  SAMPLE_LISTS.forEach((l) => { itemsByList[l.id] = makeItems(l.id); });
-  return { lists: [...SAMPLE_LISTS], itemsByList, shares: [...SAMPLE_SHARES] };
+  return { lists: SAMPLE_LISTS.map(list => ({ ...list })), itemsByList: { 1: [] }, shares: [] };
+}
+
+function restore() {
+  try {
+    const data = JSON.parse(localStorage.getItem(DATA));
+    if (data?.lists?.length && data.lists.every(list => Array.isArray(data.itemsByList[list.id]))) {
+      return data;
+    }
+  } catch { saved = false; }
+  return buildInitialState();
 }
 
 export function isDemo() {
-  try { return localStorage.getItem(KEY) === "1"; } catch { return false; }
+  try { return sessionStorage.getItem(KEY) === "1"; } catch { return false; }
 }
 
 export function enterDemo() {
-  try { localStorage.setItem(KEY, "1"); } catch {}
-  state = buildInitialState();
+  sessionStorage.setItem(KEY, "1");
+  state = restore();
   emit();
 }
 
 export function exitDemo() {
-  try { localStorage.removeItem(KEY); } catch {}
+  sessionStorage.removeItem(KEY);
   state = null;
   emit();
 }
 
 function emit() {
+  if (state) {
+    try {
+      localStorage.setItem(DATA, JSON.stringify(state));
+      saved = true;
+    } catch { saved = false; }
+  }
   subscribers.forEach((cb) => { try { cb(); } catch {} });
 }
 
@@ -72,12 +80,12 @@ export function subscribeDemo(cb) {
 }
 
 function ensure() {
-  if (!state) state = buildInitialState();
+  if (!state) state = restore();
   return state;
 }
 
 function uid() {
-  return Math.floor(Date.now() + Math.random() * 1000);
+  return Math.max(0, ...Object.values(ensure().itemsByList).flat().map(item => item.id), ...ensure().shares.map(share => share.id)) + 1;
 }
 
 function clone(o) {
@@ -112,6 +120,7 @@ export function demoAddItem(listId, patch) {
     id: uid(),
     list_id: listId,
     name: patch.name,
+    category: patch.category,
     quantity: Number(patch.quantity || 1),
     expiry: patch.expiry || null,
     description: patch.description || "",

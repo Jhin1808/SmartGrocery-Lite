@@ -274,16 +274,16 @@ export default function EnhancedAuthTabs() {
           <span style={{ fontWeight: 800, fontSize: 16, letterSpacing: "-0.02em" }}>ToBuyLists</span>
         </div>
 
-        {pendingDemo() && <p className="auth-kept-draft" role="status">Your demo list is waiting. Sign in or create an account to save it.</p>}
+        {pendingDemo() && <p className="auth-kept-draft" role="status">Your guest list is waiting. Sign in or create an account to save it.</p>}
         <section className="auth-demo-entry" aria-labelledby="auth-demo-title">
           <h2 id="auth-demo-title">Need a quick grocery list?</h2>
-          <p id="auth-demo-description">Try demo mode to add groceries and cross them off as you shop. No sign-in or account needed.</p>
+          <p id="auth-demo-description">Paste your notes, scan a list or add items by hand. No sign-in or account needed.</p>
           <button type="button" className="btn btn-primary btn-block" onClick={tryDemo}
             disabled={demoLoading || loginLoading || registerLoading}
             aria-describedby="auth-demo-description auth-demo-reset">
-            {demoLoading ? <><span className="lm-spinner" /> Opening your list…</> : <>Try demo mode <i className="bi bi-arrow-right" aria-hidden="true" /></>}
+            {demoLoading ? <><span className="lm-spinner" /> Opening your list…</> : <>Open guest list <i className="bi bi-arrow-right" aria-hidden="true" /></>}
           </button>
-          <p id="auth-demo-reset" className="auth-demo-reset">Demo lists reset when you refresh or leave.</p>
+          <p id="auth-demo-reset" className="auth-demo-reset">Guest lists stay in this browser.</p>
           {demoError && <div className="lm-alert lm-alert--danger" role="alert">{demoError}</div>}
         </section>
 
