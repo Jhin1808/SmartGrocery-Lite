@@ -1,23 +1,26 @@
 import GroceryImport from "../components/GroceryImport";
 import { groupGroceries } from "../groceries";
-import { clearGuestLists, guestSaved } from "../demo";
-import { useRef, useState, Fragment } from "react";
+import { useEffect, useRef, useState, Fragment } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "./AuthContext";
-import { demoAddItem, demoCreateList, demoDeleteItem, demoGetItems, demoGetLists, demoUpdateItem } from "../demo";
+import { clearGuestLists, guestSaved, guestView, rememberGuestView, demoAddItem, demoCreateList, demoDeleteItem, demoGetItems, demoGetLists, demoUpdateItem } from "../demo";
 import { stageDemoList } from "../demoTransfer";
 import "./DemoLists.css";
 
 export default function DemoLists() {
   const { logout } = useAuth();
   const navigate = useNavigate();
-  const [grouped, setGrouped] = useState(false);
+  const [grouped, setGrouped] = useState(() => guestView().grouped);
   const [lists, setLists] = useState(() => demoGetLists());
-  const [selectedId, setSelectedId] = useState(() => demoGetLists()[0]?.id ?? null);
+  const [selectedId, setSelectedId] = useState(() => guestView().selectedId);
+  useEffect(() => {
+    rememberGuestView(selectedId, grouped);
+  }, [selectedId, grouped]);
   const [listName, setListName] = useState("");
   const [itemName, setItemName] = useState("");
   const [items, setItems] = useState(() => demoGetItems(selectedId));
   const [saveError, setSaveError] = useState("");
+  const [resetKey, setResetKey] = useState(0);
   const [notice, setNotice] = useState("");
   const itemInput = useRef(null);
   const boughtCount = items.filter((item) => item.purchased).length;
@@ -89,7 +92,7 @@ export default function DemoLists() {
           </div>
           {selectedList ? (
             <>
-              <GroceryImport key={selectedId} existing={items} onAdd={row => {
+              <GroceryImport key={selectedId + "-" + resetKey} existing={items} onAdd={row => {
                 demoAddItem(selectedId, row);
                 setItems(demoGetItems(selectedId));
               }} onDone={() => setGrouped(true)} />
@@ -138,9 +141,13 @@ export default function DemoLists() {
           if (!window.confirm("Delete all guest lists from this browser?")) return;
           try {
             clearGuestLists();
+            setResetKey(value => value + 1);
             setLists(demoGetLists());
             setSelectedId(1);
             setItems([]);
+            setItemName("");
+            setListName("");
+            setGrouped(false);
             setNotice("Guest lists cleared.");
           } catch { setSaveError("Could not clear guest lists."); }
         }}>Clear guest lists</button>

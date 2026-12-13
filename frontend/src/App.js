@@ -56,7 +56,7 @@ function AppShell() {
   }
 
   return (
-    <DemoImportGate key={user?.id || "guest"} userId={user?.id}>
+    <DemoImportGate key={user?.id || "guest"} userId={demoMode ? null : user?.id}>
     <div className="app-shell">
       <PageMetadata />
       <Suspense fallback={null}>

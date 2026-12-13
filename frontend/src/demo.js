@@ -2,6 +2,19 @@ const KEY = "sg-demo";
 const DATA = "tobuylists-guest-v1";
 let saved = true;
 
+export function guestView() {
+  const data = ensure();
+  return {
+    selectedId: data.lists.some(list => list.id === data.selectedId) ? data.selectedId : data.lists[0]?.id,
+    grouped: Boolean(data.grouped),
+  };
+}
+
+export function rememberGuestView(selectedId, grouped) {
+  Object.assign(ensure(), { selectedId, grouped });
+  emit();
+}
+
 export function guestSaved() { return saved; }
 
 export function clearGuestLists() {
@@ -29,7 +42,6 @@ const SAMPLE_LISTS = [
 
 ];
 
-const SAMPLE_SHARES = [];
 
 let state = null;
 const subscribers = new Set();
