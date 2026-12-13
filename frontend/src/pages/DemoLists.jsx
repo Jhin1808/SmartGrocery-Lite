@@ -107,7 +107,7 @@ export default function DemoLists() {
                 demoAddItem(selectedId, row);
                 setItems(demoGetItems(selectedId));
               }} onDone={() => setGrouped(true)} />
-              <p className="simple-demo-count" role="status">
+              <p className="simple-demo-count">
                 {items.length && boughtCount === items.length ? "All done!" : (items.length - boughtCount) + " to buy"} · {boughtCount} bought
               </p>
               <div className="shopping-tools">
@@ -136,13 +136,14 @@ export default function DemoLists() {
                     </label>
                     <button type="button" className="simple-demo-remove" aria-label={`Remove ${item.name}`} onClick={() => {
                       demoDeleteItem(item.id); setItems(demoGetItems(selectedId)); setNotice(`Removed ${item.name}.`);
+                      if (visibleItems.length === 1) itemInput.current?.focus();
 
                     }}>Remove</button>
                   </li>)}
                 </ul>
                   </Fragment>
                 ))
-              ) : <p className="simple-demo-empty">Your list is ready. Add your first grocery above.</p>}
+              ) : <p className="simple-demo-empty">Your list is ready. Add the first thing you need above.</p>}
             </>
           ) : <p className="simple-demo-empty">Give your list a name above to get started.</p>}
         </section>

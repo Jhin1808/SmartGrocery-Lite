@@ -99,3 +99,14 @@ test("a guest can import, review and reopen a list", async () => {
   render(<DemoLists />);
   expect(screen.getByRole("checkbox", { name: /Apples x3/ })).toBeChecked();
 });
+
+test("hiding bought items preserves them for review and undo", () => {
+  render(<DemoLists />);
+  fireEvent.click(screen.getByText("Milk"));
+  fireEvent.click(screen.getByText("Hide bought"));
+  expect(screen.queryByText("Milk")).not.toBeInTheDocument();
+  expect(screen.getByText(/2 to buy/)).toBeInTheDocument();
+  fireEvent.click(screen.getByText("Show all items"));
+  fireEvent.click(screen.getByText("Milk"));
+  expect(screen.getByText(/3 to buy/)).toBeInTheDocument();
+});
