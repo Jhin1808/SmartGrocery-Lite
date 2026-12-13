@@ -14,7 +14,7 @@ const assert = require('node:assert');
   try {
     const page=await browser.newPage();
     page.setDefaultTimeout(15000);
-    page.on('console', msg=>{if(msg.type()==='error') console.log(msg.text().slice(0,100))});
+    page.on('console', msg=>{ console.log(msg.text().slice(0,100))});
     page.on('pageerror', e=>console.log('PAGE ERROR',e.message.slice(0,160)));
     let signed=false, accepted=false, cancelled=false;
     const token='z'.repeat(43);
@@ -40,8 +40,8 @@ const assert = require('node:assert');
       if(url.hostname!=='local.test')return route.fulfill({status:401,json:{detail:'Not authenticated'}});
       if(url.pathname.includes('/ocr/'))console.log('OCR asset',url.pathname);
       const path='build'+url.pathname;
-      const file=fs.existsSync(path)&&fs.statSync(path).isFile()?path:'build/index.html';
-      return route.fulfill({path:file,contentType:file.endsWith('.js')?'application/javascript':file.endsWith('.gz')?'application/octet-stream':undefined});
+      if(/png|ico/.test(path))console.log(path,fs.existsSync(path));const file=fs.existsSync(path)&&fs.statSync(path).isFile()?path:'build/index.html';
+      return route.fulfill({path:file,contentType:file.endsWith('.png')?'image/png':file.endsWith('.ico')?'image/x-icon':file.endsWith('.js')?'application/javascript':file.endsWith('.gz')?'application/octet-stream':undefined});
     });
     const click=async name=>{try{await page.getByText(name,{exact:true}).click({timeout:6500})}catch(e){console.log('UI:',(await page.locator('body').innerText()).slice(0,450));throw e}};
     const fits=async()=>assert(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),'Horizontal overflow');
@@ -50,7 +50,7 @@ const assert = require('node:assert');
 
 const checkMark=async()=>{const el=page.locator('img[src*="favicon.svg"]:visible').first();await el.waitFor();await el.evaluate(img=>img.decode());await fits()};
 await checkMark();
-await page.evaluate(async files=>{for(const file of files){let img=new Image();img.src='/'+file;await img.decode();console.log(file,img.naturalWidth,img.naturalHeight)}},["apple-touch-icon.png","favicon-16x16.png","favicon-32x32.png","favicon.ico","logo192.png","logo512.png","maskable-512.png","groceries-together.png"]);
+await page.evaluate(async files=>{for(const file of files){let img=new Image();img.src='https://local.test/'+file+'?v=3';try{await img.decode()}catch(e){throw Error('Decode '+img.src+' '+e)};console.log(file,img.naturalWidth,img.naturalHeight)}},["apple-touch-icon.png","favicon-16x16.png","favicon-32x32.png","favicon.ico","logo192.png","logo512.png","maskable-512.png","groceries-together.png"]);
 await click('Open guest list'); await page.getByText('Paste list',{exact:true}).first().waitFor(); await checkMark(); await click('Exit guest list'); await page.getByText('Open guest list',{exact:true}).waitFor(); await page.setViewportSize({width:1366,height:800});await checkMark(); await page.goto("https://local.test/reset");await checkMark(); signed=true; await page.goto('https://local.test/lists');await checkMark(); console.log('Brand icon checks passed at mobile and desktop widths');
 } finally {await browser.close()}
 })().catch(e=>{console.error(e);process.exit(1)});
