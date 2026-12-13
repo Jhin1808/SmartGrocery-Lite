@@ -1,3 +1,4 @@
+import BrandMark from "../components/BrandMark";
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "./AuthContext";
@@ -56,13 +57,7 @@ function Turnstile({ siteKey, onVerify, onError }) {
 function Brand() {
   return (
     <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-      <span className="lm-mark lm-mark--md" aria-hidden="true">
-        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M3 3h2l2.4 12.3a2 2 0 0 0 2 1.7h8.5a2 2 0 0 0 2-1.6L21 8H6" />
-          <circle cx="9" cy="20" r="1.4" />
-          <circle cx="18" cy="20" r="1.4" />
-        </svg>
-      </span>
+      <BrandMark size={40} />
       <span style={{ fontWeight: 800, fontSize: 16, letterSpacing: "-0.02em" }}>ToBuyLists</span>
     </div>
   );
