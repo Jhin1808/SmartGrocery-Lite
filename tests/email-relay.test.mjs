@@ -39,11 +39,16 @@ test('email relays fail closed, validate input, fix sender and redact provider d
     await reset({method:'POST',headers:{'x-api-key':secret},body:{to:'test@example.com',code:'<script>',minutes:15}},invalid);
     assert.equal(invalid.statusCode,400);
     assert.equal(calls.length,0);
-    const valid=response();
-    await reset({method:'POST',headers:{'x-api-key':secret},body:{to:'test@example.com',code:'123456',minutes:15,from:'Attacker <bad@example.com>'}},valid);
-    assert.equal(valid.statusCode,200);
-    assert.deepEqual(valid.body,{ok:true});
-    assert.equal(calls.at(-1).body.from,process.env.EMAIL_FROM);
+    for (const handler of [reset, frontendReset]) {
+      calls.length = 0;
+      const valid=response();
+      await handler({method:'POST',headers:{'x-api-key':secret},body:{to:'test@example.com',code:'123456',minutes:15,from:'Attacker <bad@example.com>'}},valid);
+      assert.equal(valid.statusCode,200);
+      assert.deepEqual(valid.body,{ok:true});
+      assert.deepEqual(calls.map(call => call.url), ['https://api.resend.com/emails']);
+      assert.equal(calls[0].body.from, process.env.EMAIL_FROM);
+      assert.match(calls[0].body.text, /123456/);
+    }
     globalThis.fetch=async()=>({ok:false,status:403,json:async()=>({private:'provider secret'})});
     const failed=response();
     await upsert({method:'POST',headers:{'x-api-key':secret},body:{email:'test@example.com'}},failed);

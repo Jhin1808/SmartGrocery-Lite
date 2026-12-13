@@ -44,7 +44,7 @@ export async function safeGetItems(listId) {
 
 export async function safeGetShares(listId) {
   if (isDemo()) return demoGetShares();
-  return safeCall(() => api.apiListShares(listId), []).then(toArray);
+  return toArray(await api.apiListShares(listId));
 }
 
 export async function safeAddItem(listId, patch) {

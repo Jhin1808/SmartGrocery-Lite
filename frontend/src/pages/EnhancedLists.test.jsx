@@ -107,6 +107,23 @@ test("keeps sidebar share action and item count in a non-overlapping trailing gr
   expect(within(actions).getByLabelText("Share Groceries")).toBeInTheDocument();
 });
 
+test("saving access again updates the existing collaborator", async () => {
+  const friend = { id: 9, email: "friend@example.com", role: "editor" };
+  apiSafe.safeGetLists.mockResolvedValue([{ id: 7, name: "Groceries", owner_id: 1, hidden: false }]);
+  apiSafe.safeGetShares.mockResolvedValue([friend]);
+  apiSafe.safeAddShare.mockResolvedValue({ ...friend, role: "viewer" });
+  render(<EnhancedLists />);
+  fireEvent.click(await screen.findByLabelText("Share Groceries"));
+  const modal = within(await screen.findByRole("dialog", { name: "Share Groceries" }));
+  await modal.findByText("Can edit items");
+  fireEvent.click(modal.getByText("Add by email"));
+  fireEvent.change(modal.getByPlaceholderText("friend@example.com"), { target: { value: friend.email } });
+  fireEvent.click(modal.getByRole("button", { name: "Save access" }));
+  await modal.findByText("View only");
+  expect(modal.getAllByText(friend.email)).toHaveLength(1);
+  expect(modal.queryByText("Can edit items")).toBeNull();
+});
+
 test("keeps sidebar share buttons visible in normal flow instead of overlay positioning", () => {
   const css = fs.readFileSync(path.join(process.cwd(), "src", "theme.css"), "utf8");
   const shareRule = css.match(/\.lm-list__item-share\s*\{([^}]*)\}/)?.[1] || "";

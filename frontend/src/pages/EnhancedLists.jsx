@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../pages/AuthContext";
 import { isDemo, subscribeDemo } from "../demo";
@@ -210,7 +210,7 @@ function ShareSheet({
               fontSize: 13, color: "var(--text)", display: "flex", gap: 10, alignItems: "flex-start",
             }}>
               <i className="bi bi-info-circle" style={{ color: "var(--color-accent-hover)", fontSize: 16, marginTop: 1 }} />
-              <span>Only the owner can invite or change access. You can still view collaborators below.</span>
+              <span>Only the owner can view or change access. This link works for people who already have access.</span>
             </div>
           )}
 
@@ -266,7 +266,7 @@ function ShareSheet({
             </div>
           </section>
 
-          <section>
+          {canShare && <section>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10, flexWrap: "wrap", gap: 8 }}>
               <span className="eyebrow" style={{ fontSize: 11 }}>
                 <i className="bi bi-people" style={{ marginRight: 6 }} /> People with access
@@ -276,15 +276,13 @@ function ShareSheet({
                   </span>
                 )}
               </span>
-              {canShare && (
-                <button type="button" className="btn btn-outline btn-sm" onClick={onToggleInvites}>
-                  <i className={`bi ${showInvites ? "bi-x-lg" : "bi-person-plus"}`} />
-                  <span style={{ marginLeft: 6 }}>{showInvites ? "Hide invite" : "Invite by email"}</span>
-                </button>
-              )}
+              <button type="button" className="btn btn-outline btn-sm" onClick={onToggleInvites}>
+                <i className={`bi ${showInvites ? "bi-x-lg" : "bi-person-plus"}`} />
+                <span style={{ marginLeft: 6 }}>{showInvites ? "Cancel" : "Add by email"}</span>
+              </button>
             </div>
 
-            {showInvites && canShare && (
+            {showInvites && (
               <form onSubmit={onSubmit} className="lm-share-invite" style={{ marginBottom: 12 }}>
                 <div className="form-field" style={{ flex: 1, minWidth: 0 }}>
                   <label className="form-label">Email</label>
@@ -317,16 +315,18 @@ function ShareSheet({
                   </div>
                 </div>
                 <button type="submit" className="btn btn-primary" disabled={busy || !shareEmail.trim()} style={{ height: 44 }}>
-                  {busy ? <span className="lm-spinner" /> : <><i className="bi bi-send" /> Invite</>}
+                  {busy ? <span className="lm-spinner" /> : <><i className="bi bi-send" /> Save access</>}
                 </button>
               </form>
             )}
 
-            {shares.length === 0 ? (
+            {busy && !shares.length ? (
+              <span role="status">Loading access…</span>
+            ) : shares.length === 0 ? (
               <div className="lm-empty" style={{ padding: "24px 12px" }}>
                 <div className="lm-empty__art" style={{ width: 56, height: 56, fontSize: 24 }}><i className="bi bi-people" /></div>
                 <p className="lm-empty__title">Just you so far</p>
-                <p className="lm-empty__desc">Invite someone by email to give them access. Then send them the list link.</p>
+                <p className="lm-empty__desc">Enter an existing account email to grant access. Send the link separately.</p>
               </div>
             ) : (
               <div className="lm-share-people">
@@ -341,42 +341,36 @@ function ShareSheet({
                         {share.role === "editor" ? "Can edit items" : "View only"}
                       </div>
                     </div>
-                    {canShare ? (
-                      <>
-                        <div className="lm-role-toggle lm-role-toggle--sm" aria-label="Role">
-                          <button
-                            type="button"
-                            className={"lm-role-toggle__btn" + (share.role === "viewer" ? " is-active" : "")}
-                            onClick={() => onChangeRole(share, "viewer")}
-                            aria-label={`Set ${share.email} as viewer`}
-                            aria-pressed={share.role === "viewer"}
-                          >Viewer</button>
-                          <button
-                            type="button"
-                            className={"lm-role-toggle__btn" + (share.role === "editor" ? " is-active" : "")}
-                            onClick={() => onChangeRole(share, "editor")}
-                            aria-label={`Set ${share.email} as editor`}
-                            aria-pressed={share.role === "editor"}
-                          >Editor</button>
-                        </div>
-                        <button
-                          type="button"
-                          className="lm-share-person__remove"
-                          onClick={() => onRevoke(share)}
-                          aria-label={`Remove ${share.email}`}
-                          title="Remove"
-                        >
-                          <i className="bi bi-x-lg" />
-                        </button>
-                      </>
-                    ) : (
-                      <span className="lm-badge">{share.role === "editor" ? "Editor" : "Viewer"}</span>
-                    )}
+                    <div className="lm-role-toggle lm-role-toggle--sm" aria-label="Role">
+                      <button
+                        type="button"
+                        className={"lm-role-toggle__btn" + (share.role === "viewer" ? " is-active" : "")}
+                        onClick={() => onChangeRole(share, "viewer")}
+                        aria-label={`Set ${share.email} as viewer`}
+                        aria-pressed={share.role === "viewer"}
+                      >Viewer</button>
+                      <button
+                        type="button"
+                        className={"lm-role-toggle__btn" + (share.role === "editor" ? " is-active" : "")}
+                        onClick={() => onChangeRole(share, "editor")}
+                        aria-label={`Set ${share.email} as editor`}
+                        aria-pressed={share.role === "editor"}
+                      >Editor</button>
+                    </div>
+                    <button
+                      type="button"
+                      className="lm-share-person__remove"
+                      onClick={() => onRevoke(share)}
+                      aria-label={`Remove ${share.email}`}
+                      title="Remove"
+                    >
+                      <i className="bi bi-x-lg" />
+                    </button>
                   </div>
                 ))}
               </div>
             )}
-          </section>
+          </section>}
         </div>
       </div>
     </div>
@@ -479,6 +473,7 @@ export default function EnhancedLists() {
   const [confirmDel, setConfirmDel] = useState(null);
   const [confirmDelList, setConfirmDelList] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
+  const shareRequest = useRef(0);
   const [shareListId, setShareListId] = useState(null);
   const [shares, setShares] = useState([]);
   const [shareEmail, setShareEmail] = useState("");
@@ -842,6 +837,11 @@ export default function EnhancedLists() {
   const openShare = async (listId) => {
     const id = listId || selectedId;
     if (!id) return;
+    const requestId = ++shareRequest.current;
+    const owner = !!me && lists.find((list) => list.id === id)?.owner_id === me?.id;
+    setShares([]);
+    setShareBusy(true);
+    setShareLink("");
     setShareListId(id);
     setSelectedId(id);
     setShareOpen(true);
@@ -849,17 +849,24 @@ export default function EnhancedLists() {
     setShareInvites(false);
     try {
       const [data, link] = await Promise.all([
-        safeGetShares(id),
+        owner ? safeGetShares(id) : [],
         safeGetShareLink(id).catch(() => ""),
       ]);
+      if (requestId !== shareRequest.current) return;
       setShares(Array.isArray(data) ? data : []);
       setShareLink(link || "");
     } catch (e) {
+      if (requestId !== shareRequest.current) return;
+      setShareOpen(false);
       pushToast({ message: e.message || "Failed to load shares", variant: "danger" });
+    } finally {
+      if (requestId === shareRequest.current) setShareBusy(false);
     }
   };
 
   const closeShare = () => {
+    shareRequest.current++;
+    setShareBusy(false);
     setShareOpen(false);
     setShareListId(null);
     setShareEmail("");
@@ -911,15 +918,19 @@ export default function EnhancedLists() {
 
   const addShare = async (e) => {
     e.preventDefault();
-    if (!shareEmail.trim() || !shareListId) return;
+    if (shareBusy || !shareEmail.trim() || !shareListId) return;
+    const requestId = shareRequest.current;
     setShareBusy(true);
     try {
       const added = await safeAddShare(shareListId, { email: shareEmail.trim(), role: shareRole });
-      setShares((s) => Array.isArray(s) ? [...s, added] : [added]);
+      if (requestId !== shareRequest.current) return;
+      setShares((current) => current.some((share) => share.id === added.id)
+        ? current.map((share) => share.id === added.id ? added : share)
+        : [...current, added]);
       setShareEmail(""); setShareRole("viewer");
-      pushToast({ message: `Invited ${added.email}`, variant: "success" });
+      pushToast({ message: `Access saved for ${added.email}`, variant: "success" });
     } catch (e) { pushToast({ message: e.message || "Couldn't share", variant: "danger" }); }
-    finally { setShareBusy(false); }
+    finally { if (requestId === shareRequest.current) setShareBusy(false); }
   };
 
   const changeRole = async (share, role) => {

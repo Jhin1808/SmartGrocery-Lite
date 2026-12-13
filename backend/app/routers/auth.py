@@ -1,11 +1,15 @@
-# app/routers/auth.py
-from pydantic import BaseModel, EmailStr, Field
 import logging
+import os
+import secrets
+from datetime import datetime, timedelta, timezone
+
+import httpx
+from pydantic import BaseModel, EmailStr, Field
 from fastapi import APIRouter, Depends, HTTPException, status, Response, Request
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
-from sqlalchemy import func
 
+from app.users import user_by_email
 from app.database import get_db
 from app.models import User, PasswordResetCode, UsedResetToken
 from app.schemas import RegisterRequest, UserRead, TokenResponse
@@ -13,7 +17,6 @@ from app.security import (
     hash_password,
     verify_password,
     create_access_token,
-    create_reset_token,
     decode_reset_token,
 )
 from app.security_cookies import set_login_cookie, clear_login_cookie
@@ -26,11 +29,13 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 
 @router.post("/register", response_model=UserRead, status_code=status.HTTP_201_CREATED)
 def register(payload: RegisterRequest, db: Session = Depends(get_db)):
-    if db.query(User).filter(User.email == payload.email).first():
+    if user_by_email(db, payload.email):
         raise HTTPException(status_code=400, detail="Email already registered")
     u = User(email=payload.email, password_hash=hash_password(payload.password))
-    db.add(u); db.commit(); db.refresh(u)
-    # Best-effort: upsert into Resend Audience so mailing list stays in sync
+    db.add(u)
+    db.commit()
+    db.refresh(u)
+    # Contact sync must not block account creation.
     try:
         from app.email_resend import ensure_contact as _ensure
         _ensure(u.email, getattr(u, "name", None))
@@ -44,13 +49,11 @@ def token(
     form: OAuth2PasswordRequestForm = Depends(),
     db: Session = Depends(get_db),
 ):
-    # OAuth2 calls the field "username"; this app accepts the user's email there.
-    u = db.query(User).filter(User.email == form.username).first()
+    u = user_by_email(db, form.username)
     if not u or not u.password_hash or not verify_password(form.password, u.password_hash):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED,
                             detail="Incorrect email or password")
     jwt = create_access_token(u.id)
-    # Prefer HttpOnly cookies; only return a bearer token when the fallback is explicitly enabled.
     set_login_cookie(response, jwt)
     if env_flag("AUTH_HEADER_FALLBACK_ENABLED"):
         return TokenResponse(access_token=jwt)
@@ -75,10 +78,16 @@ def change_password(payload: ChangePassword,
         if not payload.current_password or not verify_password(payload.current_password, current.password_hash):
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST,
                                 detail="Current password is incorrect")
-    # Set/replace new password
-    current.password_hash = hash_password(payload.new_password)
+    _replace_password(db, current, payload.new_password)
     db.commit()
     return
+
+
+def _replace_password(db: Session, user: User, password: str) -> None:
+    user.password_hash = hash_password(password)
+    db.query(PasswordResetCode).filter_by(user_id=user.id, used_at=None).update(
+        {PasswordResetCode.used_at: datetime.now(timezone.utc)}
+    )
 
 
 class ForgotPassword(BaseModel):
@@ -97,7 +106,6 @@ class ResetPassword(BaseModel):
 @router.get("/password-reset-config")
 def password_reset_config():
     """Public widget configuration; the verification secret never leaves the API."""
-    import os
     required = bool((os.getenv("TURNSTILE_SECRET") or "").strip())
     return {
         "captcha_required": required,
@@ -105,15 +113,8 @@ def password_reset_config():
     }
 
 
-def _user_by_email(db: Session, email: str) -> User | None:
-    return db.query(User).filter(func.lower(User.email) == email.strip().lower()).first()
-
-
 @router.post("/forgot-password")
 def forgot_password(payload: ForgotPassword, request: Request, db: Session = Depends(get_db)):
-    # Always respond OK to avoid user enumeration; include reset_url for dev convenience if user exists.
-    import os
-    import httpx
 
     def _flag_true(val: str | None) -> bool:
         return (val or "").strip().lower() in {"1", "true", "yes", "on"}
@@ -137,7 +138,7 @@ def forgot_password(payload: ForgotPassword, request: Request, db: Session = Dep
             raise HTTPException(status_code=429, detail="Too many requests, try again later")
 
     # Optional CAPTCHA (Cloudflare Turnstile)
-    secret = os.getenv("TURNSTILE_SECRET")
+    secret = (os.getenv("TURNSTILE_SECRET") or "").strip()
     if secret:
         token = (payload.captcha_token or "").strip()
         if not token:
@@ -157,14 +158,11 @@ def forgot_password(payload: ForgotPassword, request: Request, db: Session = Dep
             # Fail closed if verification endpoint is unreachable
             raise HTTPException(status_code=400, detail="Captcha check failed")
 
-    import secrets
-    from datetime import datetime, timedelta, timezone
     from app.security import PH
 
-    user = _user_by_email(db, str(payload.email))
+    user = user_by_email(db, str(payload.email))
     out = {"ok": True}
     if user:
-        # per-email limit
         if not skip_rate_limits:
             if not allow_rate(
                 user.email.lower(),
@@ -173,7 +171,6 @@ def forgot_password(payload: ForgotPassword, request: Request, db: Session = Dep
                 window_seconds=3600,
             ):
                 return out
-        # Generate numeric reset code and store hashed
         code_len = max(6, min(12, int(os.getenv("RESET_CODE_LENGTH", "6"))))
         code = "".join(secrets.choice("0123456789") for _ in range(code_len))
         mins = max(1, min(60, int(os.getenv("RESET_CODE_EXPIRE_MINUTES", "15"))))
@@ -185,37 +182,29 @@ def forgot_password(payload: ForgotPassword, request: Request, db: Session = Dep
         db.add(rec)
         db.commit()
 
-        # Expose code for dev only
         if (not is_production_like()
                 and os.getenv("EXPOSE_RESET_CODE", "").lower() in ("1", "true", "yes", "dev")):
             out["dev_code"] = code
 
-        # Send code email
         try:
             _send_reset_code_email(to=user.email, code=code, minutes=mins)
-        except Exception:
-            # Don't leak provider errors
-            pass
+        except Exception as exc:
+            logging.getLogger("app.email").error("Reset email delivery failed (%s)", type(exc).__name__)
     return out
 
 
 @router.post("/reset-password", status_code=204)
 def reset_password(payload: ResetPassword, request: Request, db: Session = Depends(get_db)):
-    import os
-    from datetime import datetime, timezone
     from app.security import PH
 
-    # Basic rate limiting to slow brute force
     ip = request.client.host if request.client else "?"
     if not allow_rate(ip, "reset-ip", max_requests=int(os.getenv("RESET_LIMIT_PER_IP", "20")), window_seconds=3600):
         raise HTTPException(status_code=429, detail="Too many requests, try again later")
 
-    # A) Code + email flow
     if (payload.code or "").strip():
         if not payload.email:
             raise HTTPException(status_code=400, detail="Email is required with code")
-        user = _user_by_email(db, str(payload.email))
-        # Avoid user enumeration
+        user = user_by_email(db, str(payload.email))
         if not user:
             raise HTTPException(status_code=400, detail="Invalid or expired code")
         # Per-email rate limit on resets
@@ -229,6 +218,7 @@ def reset_password(payload: ResetPassword, request: Request, db: Session = Depen
                     PasswordResetCode.used_at.is_(None),
                     PasswordResetCode.expires_at > now)
             .order_by(PasswordResetCode.id.desc())
+            .with_for_update()
             .all()
         )
         matched = None
@@ -255,12 +245,11 @@ def reset_password(payload: ResetPassword, request: Request, db: Session = Depen
         if (matched.attempts or 0) >= max_attempts:
             raise HTTPException(status_code=400, detail="Invalid or expired code")
 
-        matched.used_at = now
-        user.password_hash = hash_password(payload.new_password)
+        _replace_password(db, user, payload.new_password)
         db.commit()
         return Response(status_code=204)
 
-    # B) Legacy token (link) flow
+    # Legacy links use a single-use token.
     if not payload.token:
         raise HTTPException(status_code=400, detail="Token or code is required")
     try:
@@ -278,7 +267,7 @@ def reset_password(payload: ResetPassword, request: Request, db: Session = Depen
         existing = db.query(UsedResetToken).filter(UsedResetToken.jti == jti).first()
         if existing:
             raise HTTPException(status_code=400, detail="Invalid or expired token")
-    user.password_hash = hash_password(payload.new_password)
+    _replace_password(db, user, payload.new_password)
     # Record jti as used
     if jti:
         exp_ts = data.get("exp")
@@ -295,37 +284,27 @@ def reset_password(payload: ResetPassword, request: Request, db: Session = Depen
 
 
 def _send_reset_code_email(to: str, code: str, minutes: int) -> dict:
-    """Send a password reset email via configured provider.
-
-    Supported:
-    - Resend API (RESEND_API_KEY, EMAIL_FROM)
-    - SMTP (SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, EMAIL_FROM)
-    If no provider configured, this is a no-op (dev fallback returns URL in API).
-    """
-    import os
+    """Deliver the code using the configured relay, Resend or SMTP."""
     from email.message import EmailMessage
 
-    frm = os.getenv("EMAIL_FROM") or "SmartGrocery <no-reply@smartgrocery.online>"
+    frm = os.getenv("EMAIL_FROM") or "ToBuyLists <no-reply@tobuylists.com>"
 
-    # Prefer Vercel function if configured (keeps Resend key in Vercel)
     vercel_url = os.getenv("VERCEL_SEND_RESET_URL")
     if vercel_url:
-        import httpx
         headers = {"x-api-key": relay_secret()}
         payload = {"to": to, "code": code, "minutes": minutes}
-        r = httpx.post(vercel_url, json=payload, headers=headers, timeout=10.0)
+        r = httpx.post(vercel_url, json=payload, headers=headers, timeout=15.0)
         try:
             r.raise_for_status()
         except httpx.HTTPStatusError as e:
             logging.getLogger("app.email").error("Vercel send failed status=%s", e.response.status_code)
             raise
-        logging.getLogger("app.email").info("Vercel relay sent reset code to %s", to)
+        if r.json().get("ok") is not True:
+            raise RuntimeError("Reset relay did not confirm delivery")
         return {"provider": "vercel", "status": r.status_code}
 
-    # Try Resend first
     rk = os.getenv("RESEND_API_KEY")
     if rk:
-        import httpx
 
         from urllib.parse import quote_plus
 
@@ -338,7 +317,7 @@ def _send_reset_code_email(to: str, code: str, minutes: int) -> dict:
               <table width="520" cellpadding="0" cellspacing="0" role="presentation" style="background:#ffffff;border-radius:14px;box-shadow:0 12px 30px rgba(15,23,42,0.08);font-family:Segoe UI,Roboto,sans-serif;color:#0f172a;">
                 <tr>
                   <td style="padding:26px 30px;border-radius:14px 14px 0 0;background:#1d4ed8;color:#fff;">
-                    <div style="font-size:20px;font-weight:600;">SmartGrocery</div>
+                    <div style="font-size:20px;font-weight:600;">ToBuyLists</div>
                     <div style="font-size:14px;opacity:0.9;margin-top:4px;">Password reset request</div>
                   </td>
                 </tr>
@@ -346,7 +325,7 @@ def _send_reset_code_email(to: str, code: str, minutes: int) -> dict:
                   <td style="padding:26px 30px;">
                     <p style="margin:0 0 14px;font-size:16px;">Hi there,</p>
                     <p style="margin:0 0 18px;font-size:15px;line-height:1.5;">
-                      We received a request to reset your SmartGrocery password. Enter the one-time code below within {minutes} minutes.
+                      We received a request to reset your ToBuyLists password. Enter the one-time code below within {minutes} minutes.
                     </p>
                     <div style="font-size:30px;letter-spacing:10px;font-weight:600;background:#f4f7ff;border:2px dashed #c7d7ff;padding:18px 12px;text-align:center;border-radius:12px;color:#1d4ed8;">
                       {code}
@@ -354,7 +333,7 @@ def _send_reset_code_email(to: str, code: str, minutes: int) -> dict:
                     <p style="margin:22px 0 10px;font-size:14px;color:#475569;text-align:center;">You can also use the button:</p>
                     <a href="{reset_link}"
                        style="display:inline-block;background:#2563eb;color:#ffffff;text-decoration:none;padding:12px 30px;border-radius:999px;font-weight:600;font-size:14px;">
-                      Enter code in SmartGrocery
+                      Enter code in ToBuyLists
                     </a>
                     <p style="margin:24px 0 0;font-size:13px;color:#64748b;line-height:1.5;">
                       If you did not request this reset, you can safely ignore this email and your password will stay the same.
@@ -363,7 +342,7 @@ def _send_reset_code_email(to: str, code: str, minutes: int) -> dict:
                 </tr>
                 <tr>
                   <td style="padding:18px 30px;background:#f8fafc;border-radius:0 0 14px 14px;border-top:1px solid #e2e8f0;text-align:center;font-size:12px;color:#94a3b8;">
-                    SmartGrocery &middot; Shared lists &middot; Pantry reminders &middot; Recipe mode
+                    ToBuyLists &middot; Shared lists &middot; Pantry reminders &middot; Recipe mode
                   </td>
                 </tr>
               </table>
@@ -372,13 +351,13 @@ def _send_reset_code_email(to: str, code: str, minutes: int) -> dict:
         </table>
         """
         text = (
-            "SmartGrocery password reset\n\n"
-            "We received a request to reset your SmartGrocery password.\n"
+            "ToBuyLists password reset\n\n"
+            "We received a request to reset your ToBuyLists password.\n"
             f"Reset code: {code}\n"
             f"This code expires in {minutes} minutes.\n"
-            "Enter the code in the SmartGrocery app or ignore this email to keep your password unchanged.\n"
+            "Enter the code in the ToBuyLists app or ignore this email to keep your password unchanged.\n"
         )
-        payload = {"from": frm, "to": [to], "subject": "SmartGrocery: Your reset code", "html": html, "text": text}
+        payload = {"from": frm, "to": [to], "subject": "ToBuyLists: Your reset code", "html": html, "text": text}
         r = httpx.post(
             "https://api.resend.com/emails",
             headers={"Authorization": f"Bearer {rk}", "Content-Type": "application/json"},
@@ -390,13 +369,7 @@ def _send_reset_code_email(to: str, code: str, minutes: int) -> dict:
         except httpx.HTTPStatusError as e:
             logging.getLogger("app.email").error("Resend error status=%s", e.response.status_code)
             raise
-        # Success
-        try:
-            data = r.json()
-        except Exception:
-            data = {"text": r.text}
-        logging.getLogger("app.email").info("Resend sent reset code to %s id=%s", to, (data.get("id") if isinstance(data, dict) else "?"))
-        return {"provider": "resend", "status": r.status_code, "response": data}
+        return {"provider": "resend", "status": r.status_code}
 
     # Fallback to SMTP if configured
     host = os.getenv("SMTP_HOST")
@@ -407,12 +380,12 @@ def _send_reset_code_email(to: str, code: str, minutes: int) -> dict:
         import smtplib
 
         msg = EmailMessage()
-        msg["Subject"] = "SmartGrocery: Your reset code"
+        msg["Subject"] = "ToBuyLists: Your reset code"
         msg["From"] = frm
         msg["To"] = to
         msg.set_content(
             f"Hello,\n\n"
-            f"We received a request to reset your SmartGrocery password.\n"
+            f"We received a request to reset your ToBuyLists password.\n"
             f"Reset code: {code}\n"
             f"This code expires in {minutes} minutes.\n"
             f"If you did not request this, you can ignore this email.\n"
@@ -420,7 +393,7 @@ def _send_reset_code_email(to: str, code: str, minutes: int) -> dict:
         msg.add_alternative(
             f"""
             <p>Hello,</p>
-            <p>We received a request to reset your SmartGrocery password.</p>
+            <p>We received a request to reset your ToBuyLists password.</p>
             <p>Use this reset code in the app:</p>
             <pre style=\"background:#f6f8fa;padding:12px;border-radius:6px;white-space:pre-wrap;word-break:break-all;\">{code}</pre>
             <p>This code expires in {minutes} minutes.</p>
@@ -429,12 +402,9 @@ def _send_reset_code_email(to: str, code: str, minutes: int) -> dict:
             subtype="html",
         )
 
-        with smtplib.SMTP(host, port) as s:
+        with smtplib.SMTP(host, port, timeout=10) as s:
             s.starttls()
             s.login(user, pwd)
             s.send_message(msg)
-        return
-    # Otherwise, no provider is configured; leave email delivery as a no-op.
-
-
-
+        return {"provider": "smtp"}
+    raise RuntimeError("No password reset email provider configured")

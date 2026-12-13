@@ -3,9 +3,10 @@ from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy.orm import Session
-from sqlalchemy import select, and_, true
+from sqlalchemy import select
 
 from app.database import get_db
+from app.users import user_by_email
 from app.models import GroceryList, User, ListItem, ListShare, ShareRole, ConnectedStore
 from app.schemas import (
     ListCreate, ListRead, ListUpdate,
@@ -94,17 +95,14 @@ def read_lists(
         select(GroceryList).where(GroceryList.owner_id == current_user.id)
     ).scalars().all()
 
-    # Shared-to-me lists (optionally filter hidden)
-    shared_rows = db.execute(
+    shared = (
         select(GroceryList, ListShare)
         .join(ListShare, ListShare.list_id == GroceryList.id)
-        .where(
-            and_(
-                ListShare.user_id == current_user.id,
-                True_() if include_hidden else (ListShare.hidden == False),
-            )
-        )
-    ).all()
+        .where(ListShare.user_id == current_user.id)
+    )
+    if not include_hidden:
+        shared = shared.where(ListShare.hidden.is_(False))
+    shared_rows = db.execute(shared).all()
 
     out: list[ListReadEx] = []
 
@@ -381,9 +379,7 @@ def create_or_update_share(
     if payload.email.lower() == current_user.email.lower():
         raise HTTPException(status_code=400, detail="Cannot share a list with yourself")
 
-    target = db.execute(
-        select(User).where(User.email == payload.email)
-    ).scalar_one_or_none()
+    target = user_by_email(db, payload.email)
     if not target:
         raise HTTPException(status_code=404, detail="User not found")
 
