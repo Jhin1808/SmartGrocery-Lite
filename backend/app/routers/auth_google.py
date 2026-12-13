@@ -117,7 +117,7 @@ async def google_callback(request: Request, db: Session = Depends(get_db)):
         if changed:
             db.commit(); db.refresh(user)
 
-    jwt = create_access_token(user.id)
+    jwt = create_access_token(user.id, session_version=user.session_version)
     url = f"{get_frontend_url()}/oauth/callback"
     if TOKEN_IN_FRAGMENT:
         url = f"{url}#" + urlencode({FRAGMENT_TOKEN_PARAM: jwt})

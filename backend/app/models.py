@@ -11,7 +11,16 @@ from sqlalchemy import Enum as SAEnum, UniqueConstraint, JSON
 class Base(DeclarativeBase):
     pass
 
+class ResetRateLimit(Base):
+    __tablename__ = "reset_rate_limit"
+
+    key = Column(String(64), primary_key=True)
+    expires = Column(Integer, nullable=False, index=True)
+    count = Column(Integer, nullable=False)
+
+
 class User(Base):
+    session_version = Column(Integer, nullable=False, server_default="0")
     __tablename__ = "user"
 
     id = Column(Integer, primary_key=True)

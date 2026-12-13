@@ -29,11 +29,11 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
     except argon2_exc.VerifyMismatchError:
         return False
 
-def create_access_token(subject: str | int, expires_minutes: int | None = None) -> str:
+def create_access_token(subject: str | int, expires_minutes: int | None = None, *, session_version: int = 0) -> str:
     exp = datetime.now(timezone.utc) + timedelta(
         minutes=expires_minutes or ACCESS_TOKEN_EXPIRE_MINUTES
     )
-    return jwt.encode({"sub": str(subject), "exp": exp, "purpose": "access"}, SECRET_KEY, algorithm=ALGORITHM)
+    return jwt.encode({"sub": str(subject), "exp": exp, "purpose": "access", "ver": session_version}, SECRET_KEY, algorithm=ALGORITHM)
 
 def decode_token(token: str) -> dict:
     return jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM], options={"require": ["sub", "exp"]})

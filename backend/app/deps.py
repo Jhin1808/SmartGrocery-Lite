@@ -25,7 +25,7 @@ def _user_from_token(token: str, db: Session) -> User:
     except Exception:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Could not validate credentials")
     user = db.get(User, sub)
-    if not user:
+    if not user or payload.get("ver", 0) != user.session_version:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Could not validate credentials")
     return user
 

@@ -5,24 +5,23 @@ from datetime import datetime, timedelta, timezone
 
 import httpx
 from pydantic import BaseModel, EmailStr, Field
-from fastapi import APIRouter, Depends, HTTPException, status, Response, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status, Response, Request
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
 
 from app.users import user_by_email
 from app.database import get_db
-from app.models import User, PasswordResetCode, UsedResetToken
+from app.models import User, PasswordResetCode
 from app.schemas import RegisterRequest, UserRead, TokenResponse
 from app.security import (
     hash_password,
     verify_password,
     create_access_token,
-    decode_reset_token,
 )
 from app.security_cookies import set_login_cookie, clear_login_cookie
-from app.config import env_flag, get_frontend_url, is_production_like
+from app.config import env_flag, get_frontend_url
 from app.email_security import relay_secret
-from app.rate_limit import allow as allow_rate
+from app.reset_limits import allow as allow_rate
 from app.deps import get_current_user_any as get_current_user
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -53,7 +52,7 @@ def token(
     if not u or not u.password_hash or not verify_password(form.password, u.password_hash):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED,
                             detail="Incorrect email or password")
-    jwt = create_access_token(u.id)
+    jwt = create_access_token(u.id, session_version=u.session_version)
     set_login_cookie(response, jwt)
     if env_flag("AUTH_HEADER_FALLBACK_ENABLED"):
         return TokenResponse(access_token=jwt)
@@ -72,18 +71,28 @@ class ChangePassword(BaseModel):
 @router.post("/change-password", status_code=204)
 def change_password(payload: ChangePassword,
                     db: Session = Depends(get_db),
-                    current: User = Depends(get_current_user)):
+                    current: User = Depends(get_current_user),
+                    background_tasks: BackgroundTasks = None):
+    version = current.session_version
+    current = db.get(User, current.id, with_for_update=True, populate_existing=True)
+    if current is None or current.session_version != version:
+        raise HTTPException(status_code=401, detail="Sign in again")
     # If user already has a password, require current_password
     if current.password_hash:
         if not payload.current_password or not verify_password(payload.current_password, current.password_hash):
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST,
                                 detail="Current password is incorrect")
     _replace_password(db, current, payload.new_password)
+    recipient = current.email
     db.commit()
-    return
+    _queue_email(background_tasks, to=recipient)
+    response = Response(status_code=204)
+    clear_login_cookie(response)
+    return response
 
 
 def _replace_password(db: Session, user: User, password: str) -> None:
+    user.session_version += 1
     user.password_hash = hash_password(password)
     db.query(PasswordResetCode).filter_by(user_id=user.id, used_at=None).update(
         {PasswordResetCode.used_at: datetime.now(timezone.utc)}
@@ -96,10 +105,8 @@ class ForgotPassword(BaseModel):
 
 
 class ResetPassword(BaseModel):
-    # Either provide a JWT token (legacy link flow) or code+email (one-time code flow)
-    token: str | None = None
-    code: str | None = None
-    email: EmailStr | None = None
+    code: str = Field(..., pattern=r"^[0-9]{6,12}$")
+    email: EmailStr
     new_password: str = Field(..., min_length=8, max_length=128)
 
 
@@ -114,28 +121,11 @@ def password_reset_config():
 
 
 @router.post("/forgot-password")
-def forgot_password(payload: ForgotPassword, request: Request, db: Session = Depends(get_db)):
-
-    def _flag_true(val: str | None) -> bool:
-        return (val or "").strip().lower() in {"1", "true", "yes", "on"}
-
-    skip_rate_limits = _flag_true(os.getenv("FORGOT_LIMIT_DISABLE")) or _flag_true(
-        os.getenv("DISABLE_FORGOT_RATE_LIMITS")
-    ) or _flag_true(os.getenv("DISABLE_RATE_LIMITS"))
-
-    # Rate limit by IP and by email (process-local; for multi-instance use a shared store like Redis)
-    # The client can forge X-Forwarded-For. ASGI proxy configuration must
-    # normalize trusted proxy headers before request.client is used here.
+def forgot_password(payload: ForgotPassword, request: Request, db: Session = Depends(get_db),
+                    background_tasks: BackgroundTasks = None):
     ip = request.client.host if request.client else "?"
-    if not skip_rate_limits:
-        if not allow_rate(
-            ip,
-            "forgot-ip",
-            max_requests=int(os.getenv("FORGOT_LIMIT_PER_IP", "5")),
-            window_seconds=3600,
-        ):
-            # 429 to indicate throttling without leaking whether email exists
-            raise HTTPException(status_code=429, detail="Too many requests, try again later")
+    if not allow_rate(ip, "forgot-ip", db=db, max_requests=int(os.getenv("FORGOT_LIMIT_PER_IP", "5")), window_seconds=3600):
+        raise HTTPException(status_code=429, detail="Too many requests, try again later")
 
     # Optional CAPTCHA (Cloudflare Turnstile)
     secret = (os.getenv("TURNSTILE_SECRET") or "").strip()
@@ -158,139 +148,96 @@ def forgot_password(payload: ForgotPassword, request: Request, db: Session = Dep
             # Fail closed if verification endpoint is unreachable
             raise HTTPException(status_code=400, detail="Captcha check failed")
 
-    from app.security import PH
+    email = str(payload.email)
+    if not allow_rate(email.lower(), "forgot-email", db=db,
+                      max_requests=int(os.getenv("FORGOT_LIMIT_PER_EMAIL", "3")), window_seconds=3600):
+        return {"ok": True}
 
-    user = user_by_email(db, str(payload.email))
-    out = {"ok": True}
+    length = max(6, min(12, int(os.getenv("RESET_CODE_LENGTH", "6"))))
+    code = "".join(secrets.choice("0123456789") for _ in range(length))
+    minutes = max(1, min(60, int(os.getenv("RESET_CODE_EXPIRE_MINUTES", "15"))))
+    digest = hash_password(code)
+    user = user_by_email(db, email, lock=True)
     if user:
-        if not skip_rate_limits:
-            if not allow_rate(
-                user.email.lower(),
-                "forgot-email",
-                max_requests=int(os.getenv("FORGOT_LIMIT_PER_EMAIL", "3")),
-                window_seconds=3600,
-            ):
-                return out
-        code_len = max(6, min(12, int(os.getenv("RESET_CODE_LENGTH", "6"))))
-        code = "".join(secrets.choice("0123456789") for _ in range(code_len))
-        mins = max(1, min(60, int(os.getenv("RESET_CODE_EXPIRE_MINUTES", "15"))))
-        rec = PasswordResetCode(
-            user_id=user.id,
-            code_hash=PH.hash(code),
-            expires_at=datetime.now(timezone.utc) + timedelta(minutes=mins),
+        now = datetime.now(timezone.utc)
+        recipient = user.email
+        db.query(PasswordResetCode).filter_by(user_id=user.id, used_at=None).update(
+            {PasswordResetCode.used_at: now}
         )
-        db.add(rec)
+        db.add(PasswordResetCode(user_id=user.id, code_hash=digest,
+                                 expires_at=now + timedelta(minutes=minutes)))
         db.commit()
+        _queue_email(background_tasks, to=recipient, code=code, minutes=minutes)
+    return {"ok": True}
 
-        if (not is_production_like()
-                and os.getenv("EXPOSE_RESET_CODE", "").lower() in ("1", "true", "yes", "dev")):
-            out["dev_code"] = code
 
-        try:
-            _send_reset_code_email(to=user.email, code=code, minutes=mins)
-        except Exception as exc:
-            logging.getLogger("app.email").error("Reset email delivery failed (%s)", type(exc).__name__)
-    return out
+_DUMMY_HASH = hash_password(secrets.token_hex(16))
 
 
 @router.post("/reset-password", status_code=204)
-def reset_password(payload: ResetPassword, request: Request, db: Session = Depends(get_db)):
-    from app.security import PH
-
+def reset_password(payload: ResetPassword, request: Request, db: Session = Depends(get_db),
+                   background_tasks: BackgroundTasks = None):
     ip = request.client.host if request.client else "?"
-    if not allow_rate(ip, "reset-ip", max_requests=int(os.getenv("RESET_LIMIT_PER_IP", "20")), window_seconds=3600):
-        raise HTTPException(status_code=429, detail="Too many requests, try again later")
-
-    if (payload.code or "").strip():
-        if not payload.email:
-            raise HTTPException(status_code=400, detail="Email is required with code")
-        user = user_by_email(db, str(payload.email))
-        if not user:
-            raise HTTPException(status_code=400, detail="Invalid or expired code")
-        # Per-email rate limit on resets
-        if not allow_rate(user.email.lower(), "reset-email", max_requests=int(os.getenv("RESET_LIMIT_PER_EMAIL", "10")), window_seconds=3600):
+    email = str(payload.email)
+    for identity, scope, limit in (
+        (ip, "reset-ip", os.getenv("RESET_LIMIT_PER_IP", "20")),
+        (email.lower(), "reset-email", os.getenv("RESET_LIMIT_PER_EMAIL", "10")),
+    ):
+        if not allow_rate(identity, scope, db=db, max_requests=int(limit), window_seconds=3600):
             raise HTTPException(status_code=429, detail="Too many requests, try again later")
 
-        now = datetime.now(timezone.utc)
-        recs = (
-            db.query(PasswordResetCode)
-            .filter(PasswordResetCode.user_id == user.id,
-                    PasswordResetCode.used_at.is_(None),
-                    PasswordResetCode.expires_at > now)
-            .order_by(PasswordResetCode.id.desc())
-            .with_for_update()
-            .all()
-        )
-        matched = None
-        for rec in recs:
-            try:
-                if PH.verify(rec.code_hash, payload.code):
-                    matched = rec
-                    break
-            except Exception:
-                pass
-        # attempt limiting on the newest active code
-        max_attempts = int(os.getenv("MAX_RESET_CODE_ATTEMPTS", "5"))
-        if not matched:
-            if recs:
-                latest = recs[0]
-                latest.attempts = (latest.attempts or 0) + 1
-                # retire after too many attempts
-                if latest.attempts >= max_attempts:
-                    latest.used_at = now
-                db.commit()
-            raise HTTPException(status_code=400, detail="Invalid or expired code")
+    user = user_by_email(db, email, lock=True)
+    now = datetime.now(timezone.utc)
+    latest = None
+    if user:
+        latest = (db.query(PasswordResetCode)
+                  .filter_by(user_id=user.id, used_at=None)
+                  .filter(PasswordResetCode.expires_at > now)
+                  .order_by(PasswordResetCode.id.desc()).with_for_update().first())
+    valid = verify_password(payload.code, latest.code_hash if latest else _DUMMY_HASH)
+    limit = int(os.getenv("MAX_RESET_CODE_ATTEMPTS", "5"))
+    if not latest or not valid or latest.attempts >= limit:
+        if latest:
+            latest.attempts += 1
+            if latest.attempts >= limit:
+                latest.used_at = now
+            db.commit()
+        raise HTTPException(status_code=400, detail="Invalid or expired code")
 
-        # If already exceeded attempts, treat as invalid
-        if (matched.attempts or 0) >= max_attempts:
-            raise HTTPException(status_code=400, detail="Invalid or expired code")
-
-        _replace_password(db, user, payload.new_password)
-        db.commit()
-        return Response(status_code=204)
-
-    # Legacy links use a single-use token.
-    if not payload.token:
-        raise HTTPException(status_code=400, detail="Token or code is required")
-    try:
-        data = decode_reset_token(payload.token)
-        sub = int(data.get("sub"))
-        jti = str(data.get("jti") or "")
-    except Exception:
-        raise HTTPException(status_code=400, detail="Invalid or expired token")
-
-    user = db.get(User, sub)
-    if not user:
-        raise HTTPException(status_code=400, detail="Invalid token")
-    # Single-use: reject if jti already used
-    if jti:
-        existing = db.query(UsedResetToken).filter(UsedResetToken.jti == jti).first()
-        if existing:
-            raise HTTPException(status_code=400, detail="Invalid or expired token")
+    recipient = user.email
     _replace_password(db, user, payload.new_password)
-    # Record jti as used
-    if jti:
-        exp_ts = data.get("exp")
-        exp_dt = None
-        try:
-            if exp_ts:
-                exp_dt = datetime.fromtimestamp(exp_ts, tz=timezone.utc)
-        except Exception:
-            exp_dt = None
-        used = UsedResetToken(user_id=user.id, jti=jti, expires_at=exp_dt)
-        db.add(used)
     db.commit()
+    _queue_email(background_tasks, to=recipient)
     return Response(status_code=204)
 
 
-def _send_reset_code_email(to: str, code: str, minutes: int) -> dict:
-    """Deliver the code using the configured relay, Resend or SMTP."""
+def _queue_email(tasks: BackgroundTasks | None, **kwargs):
+    def deliver():
+        try:
+            _send_reset_code_email(**kwargs)
+        except Exception as exc:
+            logging.getLogger("app.email").error("Account email failed (%s)", type(exc).__name__)
+
+    if tasks is None:
+        deliver()
+    else:
+        tasks.add_task(deliver)
+
+
+def _send_reset_code_email(to: str, code: str | None = None, minutes: int = 15) -> dict:
+    """Without a code, send only the password change notification."""
     from email.message import EmailMessage
+
+    changed = code is None
+    sender = os.getenv("EMAIL_FROM") or "ToBuyLists <no-reply@tobuylists.com>"
+    subject = "Your ToBuyLists password was changed"
+    notice = ("Your password was changed and previous sessions were revoked. "
+              "If this was not you, secure your email and reset your password at https://www.tobuylists.com/reset.")
 
     vercel_url = os.getenv("VERCEL_SEND_RESET_URL")
     if vercel_url:
         headers = {"x-api-key": relay_secret()}
-        payload = {"to": to, "code": code, "minutes": minutes}
+        payload = {"to": to, "action": "password_changed"} if changed else {"to": to, "code": code, "minutes": minutes}
         r = httpx.post(vercel_url, json=payload, headers=headers, timeout=15.0)
         try:
             r.raise_for_status()
@@ -303,11 +250,8 @@ def _send_reset_code_email(to: str, code: str, minutes: int) -> dict:
 
     rk = os.getenv("RESEND_API_KEY")
     if rk:
-        from urllib.parse import quote_plus
-
-        reset_link = f"{get_frontend_url()}/reset?code={quote_plus(code)}&email={quote_plus(to)}"
-
-        payload = {
+        reset_link = f"{get_frontend_url()}/reset"
+        payload = {"from": sender, "to": [to], "subject": subject, "text": notice} if changed else {
             "to": [to],
             "template": {
                 "id": "tobuylists-password-reset",
@@ -336,27 +280,30 @@ def _send_reset_code_email(to: str, code: str, minutes: int) -> dict:
         import smtplib
 
         msg = EmailMessage()
-        msg["Subject"] = "ToBuyLists: Your reset code"
-        msg["From"] = os.getenv("EMAIL_FROM") or "ToBuyLists <no-reply@tobuylists.com>"
+        msg["Subject"] = subject if changed else "ToBuyLists: Your reset code"
+        msg["From"] = sender
         msg["To"] = to
-        msg.set_content(
-            f"Hello,\n\n"
-            f"We received a request to reset your ToBuyLists password.\n"
-            f"Reset code: {code}\n"
-            f"This code expires in {minutes} minutes.\n"
-            f"If you did not request this, you can ignore this email.\n"
-        )
-        msg.add_alternative(
-            f"""
-            <p>Hello,</p>
-            <p>We received a request to reset your ToBuyLists password.</p>
-            <p>Use this reset code in the app:</p>
-            <pre style=\"background:#f6f8fa;padding:12px;border-radius:6px;white-space:pre-wrap;word-break:break-all;\">{code}</pre>
-            <p>This code expires in {minutes} minutes.</p>
-            <p>If you did not request this, you can ignore this email.</p>
-            """,
-            subtype="html",
-        )
+        if changed:
+            msg.set_content(notice)
+        else:
+            msg.set_content(
+                f"Hello,\n\n"
+                f"We received a request to reset your ToBuyLists password.\n"
+                f"Reset code: {code}\n"
+                f"This code expires in {minutes} minutes.\n"
+                f"If you did not request this, you can ignore this email.\n"
+            )
+            msg.add_alternative(
+                f"""
+                <p>Hello,</p>
+                <p>We received a request to reset your ToBuyLists password.</p>
+                <p>Use this reset code in the app:</p>
+                <pre style=\"background:#f6f8fa;padding:12px;border-radius:6px;white-space:pre-wrap;word-break:break-all;\">{code}</pre>
+                <p>This code expires in {minutes} minutes.</p>
+                <p>If you did not request this, you can ignore this email.</p>
+                """,
+                subtype="html",
+            )
 
         with smtplib.SMTP(host, port, timeout=10) as s:
             s.starttls()

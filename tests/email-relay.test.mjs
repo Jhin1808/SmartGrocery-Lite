@@ -53,9 +53,16 @@ test('email relays fail closed, validate input, fix sender and redact provider d
         variables: {
           CODE: '123456',
           MINUTES: 15,
-          RESET_URL: 'https://www.tobuylists.com/reset?code=123456&email=test%40example.com',
+          RESET_URL: 'https://www.tobuylists.com/reset',
         },
       });
+      const notice = response();
+      await handler({method:'POST',headers:{'x-api-key':secret},body:{
+        action:'password_changed',to:'test@example.com',text:'untrusted',
+      }},notice);
+      assert.equal(notice.statusCode,200);
+      assert.match(calls[1].body.text, /password was changed/);
+      assert.doesNotMatch(calls[1].body.text, /untrusted/);
     }
     globalThis.fetch=async()=>({ok:false,status:403,json:async()=>({private:'provider secret'})});
     const failed=response();

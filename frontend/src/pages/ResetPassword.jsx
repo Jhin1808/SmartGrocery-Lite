@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { apiForgotPassword, apiPasswordResetConfig, apiResetPassword } from "../api";
 
@@ -94,18 +94,15 @@ function PasswordField({ value, onChange, placeholder, show, onToggle, autoCompl
 }
 
 export default function ResetPassword() {
-  const { search } = useLocation();
+  const { search, hash } = useLocation();
   const navigate = useNavigate();
-  const params = useMemo(() => new URLSearchParams(search), [search]);
-  const token = useMemo(() => params.get("token") || params.get("code") || "", [params]);
-  const initialEmail = useMemo(() => params.get("email") || "", [params]);
+  const [enterPassword, setEnterPassword] = useState(false);
   const [manualCode, setManualCode] = useState("");
 
-  const [email, setEmail] = useState(initialEmail);
+  const [email, setEmail] = useState("");
   const [reqBusy, setReqBusy] = useState(false);
   const [reqMsg, setReqMsg] = useState("");
   const [reqErr, setReqErr] = useState("");
-  const [devCode, setDevCode] = useState("");
   const [captchaToken, setCaptchaToken] = useState("");
   const [captchaError, setCaptchaError] = useState("");
   const [captchaAttempt, setCaptchaAttempt] = useState(0);
@@ -120,11 +117,11 @@ export default function ResetPassword() {
   const [resetOk, setResetOk] = useState(false);
 
   useEffect(() => {
-    if (initialEmail) setEmail(initialEmail);
-  }, [initialEmail]);
+    if (search || hash) navigate("/reset", { replace: true });
+  }, [search, hash, navigate]);
 
   useEffect(() => {
-    if (token) return;
+    if (enterPassword) return;
     let active = true;
     apiPasswordResetConfig().then((config) => {
       if (!active) return;
@@ -138,16 +135,16 @@ export default function ResetPassword() {
       if (active) setCaptchaConfig({ loading: false, required: false, siteKey: "", error: "Verification is temporarily unavailable. Please try again later." });
     });
     return () => { active = false; };
-  }, [token]);
+  }, [enterPassword]);
 
   useEffect(() => {
     const prev = document.title;
-    document.title = token ? "Reset password · ToBuyLists" : "Forgot password · ToBuyLists";
+    document.title = enterPassword ? "Reset password | ToBuyLists" : "Forgot password | ToBuyLists";
     return () => { document.title = prev; };
-  }, [token]);
+  }, [enterPassword]);
 
-  const looksLikeJwt = token.includes(".");
-  const canReset = pw1.length >= 8 && pw1 === pw2 && (looksLikeJwt || email.trim().includes("@"));
+  const validCode = /^[0-9]{6,12}$/.test(manualCode.trim());
+  const canReset = validCode && pw1.length >= 8 && pw1 === pw2 && email.trim().includes("@");
   const passwordsMatch = pw1.length > 0 && pw1 === pw2;
 
   const submitRequest = async (e) => {
@@ -157,11 +154,9 @@ export default function ResetPassword() {
     setReqBusy(true);
     setReqMsg("");
     setReqErr("");
-    setDevCode("");
     try {
-      const res = await apiForgotPassword(email.trim(), captchaToken || undefined);
+      await apiForgotPassword(email.trim(), captchaToken || undefined);
       setReqMsg("If that email exists, check your inbox for a reset code. It may take a few minutes.");
-      if (res?.dev_code) setDevCode(res.dev_code);
     } catch (error) {
       setReqErr(error.status === 429 ? "Too many requests. Please try again later."
         : /captcha/i.test(error.message || "") ? "Verification failed or expired. Please try again."
@@ -179,12 +174,10 @@ export default function ResetPassword() {
     setResetBusy(true);
     setResetErr("");
     try {
-      if (looksLikeJwt) {
-        await apiResetPassword({ token, new_password: pw1 });
-      } else {
-        const code = token.trim();
-        await apiResetPassword({ code, email: email.trim(), new_password: pw1 });
-      }
+      await apiResetPassword({ code: manualCode.trim(), email: email.trim(), new_password: pw1 });
+      setManualCode("");
+      setPw1("");
+      setPw2("");
       setResetOk(true);
       setTimeout(() => navigate("/login", { replace: true }), 1400);
     } catch (e) {
@@ -206,7 +199,7 @@ export default function ResetPassword() {
           </a>
         </div>
 
-        {!token ? (
+        {!enterPassword ? (
           <form onSubmit={submitRequest} noValidate>
             <div style={{ marginBottom: 24 }}>
               <h1 style={{ fontSize: 26, fontWeight: 800, letterSpacing: "-0.03em", margin: 0 }}>
@@ -250,13 +243,6 @@ export default function ResetPassword() {
                 </div>
               )}
 
-              {devCode && (
-                <div className="lm-alert lm-alert--warning">
-                  <i className="bi bi-key lm-alert__icon" />
-                  <span>Dev code: <code style={{ background: "var(--surface-hover)", padding: "2px 8px", borderRadius: 4, fontWeight: 600 }}>{devCode}</code></span>
-                </div>
-              )}
-
               <button
                 type="submit"
                 className="btn btn-primary btn-lg btn-block"
@@ -269,13 +255,21 @@ export default function ResetPassword() {
 
             <div style={{ marginTop: 24, paddingTop: 20, borderTop: "1px solid var(--border)" }}>
               <div style={{ textAlign: "center", fontSize: 13, color: "var(--text-muted)", marginBottom: 10 }}>
-                Already have a reset code?
+                Already have a reset code? Use the newest one.
               </div>
               <div style={{ display: "flex", gap: 8 }}>
                 <input
                   type="text"
                   className="form-control"
                   placeholder="Paste code here"
+                  aria-label="Reset code"
+                  onKeyDown={(event) => {
+                    if (event.key !== "Enter") return;
+                    event.preventDefault();
+                    if (validCode && !reqBusy) setEnterPassword(true);
+                  }}
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
                   value={manualCode}
                   onChange={(e) => setManualCode(e.target.value)}
                   style={{ height: 40 }}
@@ -283,13 +277,8 @@ export default function ResetPassword() {
                 <button
                   type="button"
                   className="btn btn-primary"
-                  disabled={!manualCode.trim()}
-                  onClick={() => {
-                    const qs = new URLSearchParams();
-                    qs.set("code", manualCode.trim());
-                    if (email.trim()) qs.set("email", email.trim());
-                    navigate(`/reset?${qs.toString()}`, { replace: true });
-                  }}
+                  disabled={!validCode || reqBusy}
+                  onClick={() => setEnterPassword(true)}
                 >
                   Use code
                 </button>
@@ -308,21 +297,23 @@ export default function ResetPassword() {
             </div>
 
             <div className="flex flex-col" style={{ gap: 16 }}>
-              {!looksLikeJwt && (
-                <div className="form-field">
-                  <label className="form-label" htmlFor="resetEmail2">Email</label>
-                  <input
-                    id="resetEmail2"
-                    type="email"
-                    className="form-control"
-                    placeholder="Your account email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    required
-                    style={{ height: 44 }}
-                  />
-                </div>
-              )}
+              <div className="form-field">
+                <label className="form-label" htmlFor="resetEmail2">Email</label>
+                <input
+                  id="resetEmail2"
+                  type="email"
+                  className="form-control"
+                  placeholder="Your account email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  required
+                  style={{ height: 44 }}
+                />
+              </div>
+              <button type="button" className="btn btn-ghost" disabled={resetBusy || resetOk}
+                onClick={() => { setEnterPassword(false); setResetErr(""); setManualCode(""); setPw1(""); setPw2(""); }}>
+                Enter a different code
+              </button>
 
               <div className="form-field">
                 <label className="form-label" htmlFor="newPwd">New password</label>

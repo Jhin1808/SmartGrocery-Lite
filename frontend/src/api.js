@@ -188,15 +188,8 @@ export const apiPasswordResetConfig = () => request("/auth/password-reset-config
 export const apiForgotPassword = (email, captcha_token) =>
   request("/auth/forgot-password", { method: "POST", body: { email, captcha_token } });
 
-export const apiResetPassword = ({ token, code, email, new_password }) => {
-  const body = { new_password };
-  if (token) body.token = token;
-  if (code) {
-    body.code = code;
-    if (email) body.email = email;
-  }
-  return request("/auth/reset-password", { method: "POST", body });
-};
+export const apiResetPassword = ({ code, email, new_password }) =>
+  request("/auth/reset-password", { method: "POST", body: { code, email, new_password } });
 
 // ---- List rename ----
 export const apiRenameList = (listId, name) =>

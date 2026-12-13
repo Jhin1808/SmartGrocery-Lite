@@ -115,7 +115,7 @@ export default function Account() {
     try {
       await apiChangePassword({ current_password: currentPwd || null, new_password: newPwd });
       setCurrentPwd(""); setNewPwd(""); setConfirmPwd("");
-      showToast("success", "Password updated");
+      window.location.replace("/login");
     } catch (err) {
       showToast("danger", err.message || "Password update failed");
     } finally {
