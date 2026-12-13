@@ -85,13 +85,13 @@ test("keeping a demo list stages its checked state before leaving for account cr
   } finally { Object.defineProperty(global, "crypto", { configurable: true, value: originalCrypto }); sessionStorage.clear(); }
 });
 
-test("a guest can import, review and reopen a list", () => {
+test("a guest can import, review and reopen a list", async () => {
   const view = render(<DemoLists />);
   fireEvent.click(screen.getByText("Paste list"));
   fireEvent.change(screen.getByLabelText("Grocery text"), { target: { value: "3 Apples\nFrozen pizza" } });
   fireEvent.click(screen.getByText("Review items"));
   fireEvent.click(screen.getByText("Add 2 items"));
-  expect(screen.getByRole("heading", { name: "Produce" })).toBeInTheDocument();
+  expect(await screen.findByRole("heading", { name: "Produce" })).toBeInTheDocument();
   fireEvent.click(screen.getByRole("checkbox", { name: /Apples/ }));
   view.unmount();
   exitDemo();

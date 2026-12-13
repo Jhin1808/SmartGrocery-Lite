@@ -93,6 +93,12 @@ export default function GroceryImport({ onAdd, existing, onDone }) {
     }
   }
 
+  function remove(index) {
+    const remaining = rows.filter((_, i) => i !== index);
+    setRows(remaining);
+    setDraft(remaining.map(row => row.quantity === 1 ? row.name : row.name + " x" + row.quantity).join("\n"));
+  }
+
   const seen = new Set(existing.map(item => item.name.trim().toLowerCase()));
   return (
     <section className="grocery-import" aria-label="Import groceries">
@@ -124,7 +130,7 @@ export default function GroceryImport({ onAdd, existing, onDone }) {
                 <small>{department({ name })[1]}{duplicate && " · Possible duplicate"}</small>
               </span>
               <button type="button" disabled={!!busy} aria-label={"Remove " + name + " from import"}
-                onClick={() => setRows(rows.filter((_, i) => i !== index))}>Remove</button>
+                onClick={() => remove(index)}>Remove</button>
             </div>;
           })}
           <div className="gi-actions">

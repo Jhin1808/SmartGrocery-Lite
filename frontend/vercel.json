@@ -200,5 +200,5 @@
       ]
     }
   ],
-  "buildCommand": "CI=true npm test -- --watchAll=false --runInBand && npm run build"
+  "buildCommand": "CI=true npm test -- --watchAll=false --runInBand && npm run build && npm install --prefix smoke --no-audit --no-fund --ignore-scripts @sparticuz/chromium@131.0.1 playwright-core@1.49.1 && node smoke/run.cjs"
 }

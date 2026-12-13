@@ -12,15 +12,19 @@ const departments = [
   ["frozen", "Frozen", /\b(frozen|ice cream|popsicles?|ice cubes?)\b/i],
 ];
 
+const byKey = new Map(departments.map(entry => [entry[0], entry]));
+const matchOrder = ["frozen", "pantry", "household", "produce", "bakery", "meat", "seafood", "snacks", "beverages", "dairy"];
+
 export function department(item) {
   const key = item.category?.split(".")[0];
   const known = departments.find(([id]) => id === ({ eggs: "dairy", condiments: "pantry" }[key] || key));
   if (known) return known;
   const name = item.name;
-  for (const index of [10, 4, 7, 0, 1, 2, 3, 5, 6, 8]) {
-    if (departments[index][2].test(name)) return departments[index];
+  for (const id of matchOrder) {
+    const entry = byKey.get(id);
+    if (entry[2].test(name)) return entry;
   }
-  return departments[9];
+  return byKey.get("other");
 }
 
 export function groupGroceries(items) {
