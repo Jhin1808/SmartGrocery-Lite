@@ -18,12 +18,13 @@ const assert = require('node:assert');
     page.on('pageerror', e=>console.log('PAGE ERROR',e.message.slice(0,160)));
     await page.route('**/*',route=>{
       const url=new URL(route.request().url());
-      if(url.hostname!=='local.test')return route.abort();
+      if(url.hostname!=='local.test')return route.fulfill({status:401,json:{detail:'Not authenticated'}});
+      if(url.pathname.includes('/ocr/'))console.log('OCR asset',url.pathname);
       const path='build'+url.pathname;
       const file=fs.existsSync(path)&&fs.statSync(path).isFile()?path:'build/index.html';
       return route.fulfill({path:file,contentType:file.endsWith('.js')?'application/javascript':file.endsWith('.gz')?'application/octet-stream':undefined});
     });
-    const click=name=>page.getByRole('button',{name,exact:true}).click();
+    const click=async name=>{try{await page.getByText(name,{exact:true}).click({timeout:6500})}catch(e){console.log('UI:',(await page.locator('body').innerText()).slice(0,450));throw e}};
     const fits=async()=>assert(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),'Horizontal overflow');
     await page.setViewportSize({width:375,height:812});
     await page.goto('https://local.test/login');
