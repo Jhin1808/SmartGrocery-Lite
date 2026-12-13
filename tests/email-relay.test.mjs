@@ -46,8 +46,16 @@ test('email relays fail closed, validate input, fix sender and redact provider d
       assert.equal(valid.statusCode,200);
       assert.deepEqual(valid.body,{ok:true});
       assert.deepEqual(calls.map(call => call.url), ['https://api.resend.com/emails']);
-      assert.equal(calls[0].body.from, process.env.EMAIL_FROM);
-      assert.match(calls[0].body.text, /123456/);
+      assert.deepEqual(Object.keys(calls[0].body).sort(), ['template', 'to']);
+      assert.deepEqual(calls[0].body.to, ['test@example.com']);
+      assert.deepEqual(calls[0].body.template, {
+        id: 'tobuylists-password-reset',
+        variables: {
+          CODE: '123456',
+          MINUTES: 15,
+          RESET_URL: 'https://www.tobuylists.com/reset?code=123456&email=test%40example.com',
+        },
+      });
     }
     globalThis.fetch=async()=>({ok:false,status:403,json:async()=>({private:'provider secret'})});
     const failed=response();

@@ -50,9 +50,15 @@ def test_direct_resend_message(monkeypatch):
         assert url == "https://api.resend.com/emails"
         assert headers["Authorization"] == "Bearer test-key"
         assert json["to"] == ["friend+lists@example.com"]
-        assert json["from"] == "Test <reset@example.com>"
-        assert "012345" in json["text"]
-        assert "https://app.example.com/reset?code=012345&email=friend%2Blists%40example.com" in json["html"]
+        assert set(json) == {"to", "template"}
+        assert json["template"] == {
+            "id": "tobuylists-password-reset",
+            "variables": {
+                "CODE": "012345",
+                "MINUTES": 15,
+                "RESET_URL": "https://app.example.com/reset?code=012345&email=friend%2Blists%40example.com",
+            },
+        }
         return httpx.Response(200, request=httpx.Request("POST", url), json={"id": "test"})
 
     monkeypatch.setattr(httpx, "post", send)

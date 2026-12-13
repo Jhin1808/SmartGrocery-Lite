@@ -287,8 +287,6 @@ def _send_reset_code_email(to: str, code: str, minutes: int) -> dict:
     """Deliver the code using the configured relay, Resend or SMTP."""
     from email.message import EmailMessage
 
-    frm = os.getenv("EMAIL_FROM") or "ToBuyLists <no-reply@tobuylists.com>"
-
     vercel_url = os.getenv("VERCEL_SEND_RESET_URL")
     if vercel_url:
         headers = {"x-api-key": relay_secret()}
@@ -305,59 +303,17 @@ def _send_reset_code_email(to: str, code: str, minutes: int) -> dict:
 
     rk = os.getenv("RESEND_API_KEY")
     if rk:
-
         from urllib.parse import quote_plus
 
         reset_link = f"{get_frontend_url()}/reset?code={quote_plus(code)}&email={quote_plus(to)}"
 
-        html = f"""
-        <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background:#eff4ff;padding:24px 12px;">
-          <tr>
-            <td align="center">
-              <table width="520" cellpadding="0" cellspacing="0" role="presentation" style="background:#ffffff;border-radius:14px;box-shadow:0 12px 30px rgba(15,23,42,0.08);font-family:Segoe UI,Roboto,sans-serif;color:#0f172a;">
-                <tr>
-                  <td style="padding:26px 30px;border-radius:14px 14px 0 0;background:#1d4ed8;color:#fff;">
-                    <div style="font-size:20px;font-weight:600;">ToBuyLists</div>
-                    <div style="font-size:14px;opacity:0.9;margin-top:4px;">Password reset request</div>
-                  </td>
-                </tr>
-                <tr>
-                  <td style="padding:26px 30px;">
-                    <p style="margin:0 0 14px;font-size:16px;">Hi there,</p>
-                    <p style="margin:0 0 18px;font-size:15px;line-height:1.5;">
-                      We received a request to reset your ToBuyLists password. Enter the one-time code below within {minutes} minutes.
-                    </p>
-                    <div style="font-size:30px;letter-spacing:10px;font-weight:600;background:#f4f7ff;border:2px dashed #c7d7ff;padding:18px 12px;text-align:center;border-radius:12px;color:#1d4ed8;">
-                      {code}
-                    </div>
-                    <p style="margin:22px 0 10px;font-size:14px;color:#475569;text-align:center;">You can also use the button:</p>
-                    <a href="{reset_link}"
-                       style="display:inline-block;background:#2563eb;color:#ffffff;text-decoration:none;padding:12px 30px;border-radius:999px;font-weight:600;font-size:14px;">
-                      Enter code in ToBuyLists
-                    </a>
-                    <p style="margin:24px 0 0;font-size:13px;color:#64748b;line-height:1.5;">
-                      If you did not request this reset, you can safely ignore this email and your password will stay the same.
-                    </p>
-                  </td>
-                </tr>
-                <tr>
-                  <td style="padding:18px 30px;background:#f8fafc;border-radius:0 0 14px 14px;border-top:1px solid #e2e8f0;text-align:center;font-size:12px;color:#94a3b8;">
-                    ToBuyLists &middot; Shared lists &middot; Pantry reminders &middot; Recipe mode
-                  </td>
-                </tr>
-              </table>
-            </td>
-          </tr>
-        </table>
-        """
-        text = (
-            "ToBuyLists password reset\n\n"
-            "We received a request to reset your ToBuyLists password.\n"
-            f"Reset code: {code}\n"
-            f"This code expires in {minutes} minutes.\n"
-            "Enter the code in the ToBuyLists app or ignore this email to keep your password unchanged.\n"
-        )
-        payload = {"from": frm, "to": [to], "subject": "ToBuyLists: Your reset code", "html": html, "text": text}
+        payload = {
+            "to": [to],
+            "template": {
+                "id": "tobuylists-password-reset",
+                "variables": {"CODE": code, "MINUTES": minutes, "RESET_URL": reset_link},
+            },
+        }
         r = httpx.post(
             "https://api.resend.com/emails",
             headers={"Authorization": f"Bearer {rk}", "Content-Type": "application/json"},
@@ -381,7 +337,7 @@ def _send_reset_code_email(to: str, code: str, minutes: int) -> dict:
 
         msg = EmailMessage()
         msg["Subject"] = "ToBuyLists: Your reset code"
-        msg["From"] = frm
+        msg["From"] = os.getenv("EMAIL_FROM") or "ToBuyLists <no-reply@tobuylists.com>"
         msg["To"] = to
         msg.set_content(
             f"Hello,\n\n"
