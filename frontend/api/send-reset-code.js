@@ -17,7 +17,7 @@ export default async function handler(req, res) {
   };
   const message = changed ? {
     to: [to],
-    from: process.env.EMAIL_FROM || 'ToBuyLists <no-reply@tobuylists.com>',
+    from: 'ToBuyLists <no-reply@tobuylists.com>',
     subject: 'Your ToBuyLists password was changed',
     text: 'Your password was changed and previous sessions were revoked. If this was not you, secure your email and reset your password at https://www.tobuylists.com/reset.',
   } : { to: [to], template };

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
+import { useAuth } from "./AuthContext";
 import { apiForgotPassword, apiPasswordResetConfig, apiResetPassword } from "../api";
 
 function Turnstile({ siteKey, onVerify, onError }) {
@@ -96,6 +97,7 @@ function PasswordField({ value, onChange, placeholder, show, onToggle, autoCompl
 export default function ResetPassword() {
   const { search, hash } = useLocation();
   const navigate = useNavigate();
+  const { logout } = useAuth();
   const [enterPassword, setEnterPassword] = useState(false);
   const [manualCode, setManualCode] = useState("");
 
@@ -179,6 +181,7 @@ export default function ResetPassword() {
       setPw1("");
       setPw2("");
       setResetOk(true);
+      await logout();
       setTimeout(() => navigate("/login", { replace: true }), 1400);
     } catch (e) {
       setResetErr(e.message || "Could not reset password");

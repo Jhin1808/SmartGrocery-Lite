@@ -41,7 +41,9 @@ def test_reset_retires_all_codes_and_delivers_to_registered_address(monkeypatch,
             auth.reset_password(reset, request, db)
         assert stale.value.status_code == 400
         reset.code = sent[1][1]["code"]
-        assert auth.reset_password(reset, request, db).status_code == 204
+        response = auth.reset_password(reset, request, db)
+        assert response.status_code == 204
+        assert "Max-Age=0" in response.headers["set-cookie"]
         assert sent.pop()[1] == {"to": test_user.email, "action": "password_changed"}
         with pytest.raises(HTTPException) as revoked:
             _user_from_token(old_token, db)

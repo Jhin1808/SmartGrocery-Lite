@@ -1,9 +1,11 @@
 import React from "react";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import ResetPassword from "./ResetPassword";
-import { apiForgotPassword, apiPasswordResetConfig } from "../api";
+import { apiForgotPassword, apiPasswordResetConfig, apiResetPassword } from "../api";
 
 const mockNavigate = jest.fn();
+const mockLogout = jest.fn();
+jest.mock("./AuthContext", () => ({ useAuth: () => ({ logout: mockLogout }) }));
 
 jest.mock("react-router-dom", () => ({
   useLocation: () => ({ search: "" }),
@@ -52,4 +54,10 @@ test("entering a code keeps credentials out of navigation", async () => {
   expect(screen.getByText("Set a new password")).toBeInTheDocument();
   expect(screen.getByLabelText("Email")).toHaveValue("test@example.com");
   expect(mockNavigate).not.toHaveBeenCalled();
+  apiResetPassword.mockResolvedValueOnce(null);
+  for (const placeholder of ["At least 8 characters", "Repeat your password"]) {
+    fireEvent.change(screen.getByPlaceholderText(placeholder), { target: { value: "replacement123" } });
+  }
+  fireEvent.click(screen.getByText("Update password"));
+  await waitFor(() => expect(mockLogout).toHaveBeenCalledTimes(1));
 });

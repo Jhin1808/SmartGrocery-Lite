@@ -208,7 +208,9 @@ def reset_password(payload: ResetPassword, request: Request, db: Session = Depen
     _replace_password(db, user, payload.new_password)
     db.commit()
     _queue_email(background_tasks, to=recipient)
-    return Response(status_code=204)
+    response = Response(status_code=204)
+    clear_login_cookie(response)
+    return response
 
 
 def _queue_email(tasks: BackgroundTasks | None, **kwargs):
@@ -229,7 +231,7 @@ def _send_reset_code_email(to: str, code: str | None = None, minutes: int = 15) 
     from email.message import EmailMessage
 
     changed = code is None
-    sender = os.getenv("EMAIL_FROM") or "ToBuyLists <no-reply@tobuylists.com>"
+    sender = "ToBuyLists <no-reply@tobuylists.com>"
     subject = "Your ToBuyLists password was changed"
     notice = ("Your password was changed and previous sessions were revoked. "
               "If this was not you, secure your email and reset your password at https://www.tobuylists.com/reset.")
@@ -281,7 +283,7 @@ def _send_reset_code_email(to: str, code: str | None = None, minutes: int = 15) 
 
         msg = EmailMessage()
         msg["Subject"] = subject if changed else "ToBuyLists: Your reset code"
-        msg["From"] = sender
+        msg["From"] = os.getenv("EMAIL_FROM") or sender
         msg["To"] = to
         if changed:
             msg.set_content(notice)
