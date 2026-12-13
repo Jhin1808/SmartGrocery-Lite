@@ -49,6 +49,9 @@ class User(Base):
 
 class GroceryList(Base):
     __tablename__ = "grocery_list"
+    invite_digest = Column(String(64))
+    invite_expires = Column(DateTime(timezone=True))
+    __table_args__ = (Index("uq_list_invite_digest", "invite_digest", unique=True),)
 
     id = Column(Integer, primary_key=True)
     name = Column(String, nullable=False)

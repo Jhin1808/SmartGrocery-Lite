@@ -1,6 +1,7 @@
 import React, { Suspense, useEffect } from "react";
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { AuthProvider, useAuth } from "./pages/AuthContext";
+import JoinList from "./components/JoinList";
 import DemoImportGate from "./components/DemoImportGate";
 import PageMetadata from "./components/PageMetadata";
 
@@ -34,7 +35,7 @@ function PublicOnly({ children }) {
 }
 
 function AppShell() {
-  const { user, isDemo: demoMode } = useAuth();
+  const { user, loading, isDemo: demoMode } = useAuth();
 
   useEffect(() => {
     document.documentElement.setAttribute("data-bs-theme", "light");
@@ -56,6 +57,7 @@ function AppShell() {
   }
 
   return (
+    <JoinList user={user} loading={loading || ["/oauth/callback", "/reset", "/terms"].includes(location.pathname)}>
     <DemoImportGate key={user?.id || "guest"} userId={demoMode ? null : user?.id}>
     <div className="app-shell">
       <PageMetadata />
@@ -87,6 +89,7 @@ function AppShell() {
       </main>
     </div>
     </DemoImportGate>
+    </JoinList>
   );
 }
 

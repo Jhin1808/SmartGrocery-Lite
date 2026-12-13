@@ -9,6 +9,9 @@ import './auth.css';
 import App from './App';
 import reportWebVitals from './reportWebVitals';
 
+import { captureInvite } from './components/JoinList';
+
+captureInvite();
 reportWebVitals();
 
 const root = ReactDOM.createRoot(document.getElementById('root'));

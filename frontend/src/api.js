@@ -210,6 +210,10 @@ export const apiRevokeShare = (listId, shareId) =>
 // Optional — backend may implement a signed share link endpoint. Wrapped
 // safely; if the backend doesn't support it, the UI falls back to a
 // /share/:id URL of the current origin.
+export const createQrInvite = id => request("/lists/" + id + "/invite", { method: "POST" });
+export const revokeQrInvite = id => request("/lists/" + id + "/invite", { method: "DELETE" });
+export const acceptQrInvite = token => request("/lists/invites/accept", { method: "POST", body: { token } });
+
 export const apiGetShareLink = (listId) =>
   request(`/lists/${listId}/share-link`);
 
