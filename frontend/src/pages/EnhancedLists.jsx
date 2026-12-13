@@ -1,4 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import GroceryImport from "../components/GroceryImport";
+import { groupGroceries } from "../groceries";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../pages/AuthContext";
 import { isDemo, subscribeDemo } from "../demo";
@@ -1206,6 +1208,12 @@ export default function EnhancedLists() {
                   </div>
                 )}
 
+                {!shoppingMode && canEdit && (
+                  <GroceryImport key={selectedId} existing={selectedItems} onAdd={async row => {
+                    const item = await safeAddItem(selectedId, row);
+                    setItemsByList(m => ({ ...m, [selectedId]: [...(m[selectedId] || []), item] }));
+                  }} />
+                )}
                 {!shoppingMode && (
                   <form onSubmit={submitItem} className="workspace-add">
                     <div className="workspace-add-grid">
@@ -1598,7 +1606,10 @@ export default function EnhancedLists() {
                   </div>
                 ) : (
                   <div className="workspace-shop-grid">
-                    {viewItems.map((item) => (
+                    {groupGroceries(viewItems).map(group => (
+                      <Fragment key={group.id}>
+                      <h3 className="grocery-group">{group.label}</h3>
+                      {group.items.map((item) => (
                       <div
                         key={item.id}
                         className={"lm-shop-card" + (item.purchased ? " is-purchased" : "")}
@@ -1656,6 +1667,8 @@ export default function EnhancedLists() {
                         </div>
                         <ExpiryPill expiry={item.expiry} />
                       </div>
+                      ))}
+                      </Fragment>
                     ))}
                   </div>
                 )}

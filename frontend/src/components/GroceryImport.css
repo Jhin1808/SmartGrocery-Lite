@@ -1,0 +1,13 @@
+.grocery-import { margin: 12px 0 20px; min-width: 0; color: inherit; }
+.gi-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.grocery-import button { border: 1px solid #315c48; border-radius: 10px; background: #315c48; color: white; font-size: 14px; padding: 10px 14px; font-weight: 600; min-height: 44px; cursor: pointer; }
+.grocery-import button:disabled { opacity: .55; cursor: default; }
+.grocery-import button i { margin-right: 6px; }
+.grocery-import p { font-size: 14px; margin: 10px 0; }
+.grocery-import textarea { width: 100%; display: block; padding: 12px; border: 1px solid #91a69a; border-radius: 10px; margin-bottom: 12px; font-size: 16px; background: white; color: #243b30; }
+.grocery-import input[hidden] { display: none; }
+.gi-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; border-bottom: 1px solid #8da79455; padding: 8px 0; overflow-wrap: anywhere; }
+.gi-row small { display: block; opacity: .85; }
+.gi-row + .gi-actions { margin-top: 14px; }
+.grocery-import .gi-row button { color: inherit; background: transparent; border-color: transparent; text-decoration: underline; }
+.grocery-group { grid-column: 1 / -1; font-size: 16px; font-weight: 700; margin: 16px 0 4px; }

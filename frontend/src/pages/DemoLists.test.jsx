@@ -1,13 +1,14 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import DemoLists from "./DemoLists";
-import { enterDemo, exitDemo } from "../demo";
+import { demoAddItem, enterDemo, exitDemo } from "../demo";
 
 const mockNavigate = jest.fn();
 const mockLogout = jest.fn(async () => exitDemo());
 jest.mock("react-router-dom", () => ({ useNavigate: () => mockNavigate }), { virtual: true });
 jest.mock("./AuthContext", () => ({ useAuth: () => ({ logout: mockLogout }) }));
 
-beforeEach(() => { jest.clearAllMocks(); enterDemo(); });
+beforeEach(() => { jest.clearAllMocks(); localStorage.clear(); enterDemo();
+  for (const name of ["Milk", "Bread", "Eggs"]) demoAddItem(1, { name }); });
 afterEach(exitDemo);
 
 test("creates a list and adds/removes groceries, preserving keyboard focus", () => {
@@ -34,7 +35,7 @@ test("does not create blank lists or items, and exits without a backend call", a
   fireEvent.change(screen.getByLabelText("Create a grocery list"), { target: { value: "  " } });
   expect(screen.getByRole("button", { name: "Create list" })).toBeDisabled();
   expect(screen.getByRole("button", { name: "Add item" })).toBeDisabled();
-  fireEvent.click(screen.getByRole("button", { name: "Exit demo" }));
+  fireEvent.click(screen.getByRole("button", { name: "Exit guest list" }));
   expect(await screen.findByRole("heading", { name: /A little list/ })).toBeInTheDocument();
   expect(mockLogout).toHaveBeenCalledTimes(1);
   expect(mockNavigate).toHaveBeenCalledWith("/login", { replace: true });
@@ -82,4 +83,19 @@ test("keeping a demo list stages its checked state before leaving for account cr
     expect(saved.items.find((item) => item.name === 'Milk').purchased).toBe(true);
     expect(saved.name).toBe('Weekly groceries');
   } finally { Object.defineProperty(global, "crypto", { configurable: true, value: originalCrypto }); sessionStorage.clear(); }
+});
+
+test("a guest can import, review and reopen a list", async () => {
+  const view = render(<DemoLists />);
+  fireEvent.click(screen.getByText("Paste list"));
+  fireEvent.change(screen.getByLabelText("Grocery text"), { target: { value: "3 Apples\nFrozen pizza" } });
+  fireEvent.click(screen.getByText("Review items"));
+  fireEvent.click(screen.getByText("Add 2 items"));
+  expect(await screen.findByRole("heading", { name: "Produce" })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("checkbox", { name: /Apples/ }));
+  view.unmount();
+  exitDemo();
+  enterDemo();
+  render(<DemoLists />);
+  expect(screen.getByRole("checkbox", { name: /Apples x3/ })).toBeChecked();
 });

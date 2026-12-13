@@ -156,3 +156,29 @@ test("purchase failure restores the item instead of losing it from the list", as
   await screen.findByText("Could not save");
   expect(screen.getByRole("button", { name: "Mark purchased: Milk" })).toHaveAttribute("aria-pressed", "false");
 });
+
+test("an editor can retry only the remaining groceries after a partial import", async () => {
+  apiSafe.safeGetLists.mockResolvedValue([{ id: 7, name: "Shared", owner_id: 2, shared: true, role: "editor" }]);
+  apiSafe.safeAddItem.mockResolvedValueOnce({ id: 8, name: "Milk", quantity: 2 })
+    .mockRejectedValueOnce(new Error("Offline"))
+    .mockResolvedValueOnce({ id: 9, name: "Bread", quantity: 1 });
+  render(<EnhancedLists />);
+  fireEvent.click(await screen.findByText("Paste list"));
+  fireEvent.change(screen.getByLabelText("Grocery text"), { target: { value: "2 Milk, Bread" } });
+  fireEvent.click(screen.getByText("Review items"));
+  fireEvent.click(screen.getByText("Add 2 items"));
+  await screen.findByText(/Added 1. Check your list/);
+  expect(apiSafe.safeAddItem).toHaveBeenNthCalledWith(1, 7, { name: "Milk", quantity: 2, category: "dairy" });
+  fireEvent.click(screen.getByRole("button", { name: "Add 1 item" }));
+  await screen.findByText("Added 1 item.");
+  expect(apiSafe.safeAddItem.mock.calls.map(([, item]) => item.name)).toEqual(["Milk", "Bread", "Bread"]);
+});
+
+test("read-only viewers cannot import groceries", async () => {
+  apiSafe.safeGetLists.mockResolvedValue([{ id: 7, name: "Shared", owner_id: 2, shared: true, role: "viewer" }]);
+  apiSafe.safeGetItems.mockResolvedValue([{ id: 1, name: "Bread", quantity: 1 }]);
+  render(<EnhancedLists />);
+  await screen.findByText("Bread");
+  expect(screen.queryByText("Paste list")).not.toBeInTheDocument();
+  expect(screen.queryByText("Scan photo")).not.toBeInTheDocument();
+});

@@ -40,7 +40,8 @@ function AppShell() {
     document.documentElement.setAttribute("data-bs-theme", "light");
   }, []);
 
-  if (user && demoMode) {
+  const location = useLocation();
+  if (user && demoMode && location.pathname !== "/reset") {
     return (
       <div className="app-shell">
         <PageMetadata />
@@ -55,11 +56,11 @@ function AppShell() {
   }
 
   return (
-    <DemoImportGate key={user?.id || "guest"} userId={user?.id}>
+    <DemoImportGate key={user?.id || "guest"} userId={demoMode ? null : user?.id}>
     <div className="app-shell">
       <PageMetadata />
       <Suspense fallback={null}>
-        {user && <NavBar />}
+        {user && !demoMode && <NavBar />}
       </Suspense>
       <main className={"app-main" + (user ? " app-main--nav" : "")}>
         <Suspense fallback={null}>
