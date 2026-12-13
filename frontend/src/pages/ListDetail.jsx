@@ -156,6 +156,8 @@ export default function ListDetail() {
   const [filterExp, setFilterExp] = useState("all");
   const [sortKey, setSortKey] = useState("name");
   const [asc, setAsc] = useState(true);
+  const [pending, setPending] = useState([]);
+  const [saveError, setSaveError] = useState("");
   const [shoppingMode, setShoppingMode] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
   const [confirmDel, setConfirmDel] = useState(null);
@@ -211,7 +213,7 @@ export default function ListDetail() {
   const filteredSorted = useMemo(() => {
     let arr = Array.isArray(items) ? [...items] : [];
     if (search.trim()) {
-      const q = search.toLowerCase();
+      const q = search.trim().toLowerCase();
       arr = arr.filter((i) => i.name.toLowerCase().includes(q));
     }
     if (filterExp === "fresh") arr = arr.filter((i) => { const n = daysUntil(i.expiry); return n === null || n >= 0; });
@@ -294,9 +296,19 @@ export default function ListDetail() {
   };
 
   const togglePurchased = async (it) => {
-    if (!canEdit) return;
-    setItems((prev) => prev.map((x) => (x.id === it.id ? { ...x, purchased: !x.purchased } : x)));
-    try { await safeUpdateItem(it.id, { purchased: !it.purchased }); } catch {}
+    if (!canEdit || pending.includes(it.id)) return;
+    setPending(ids => [...ids, it.id]);
+    setSaveError("");
+    try {
+      const purchased = !it.purchased;
+      await safeUpdateItem(it.id, { purchased });
+      setItems(prev => prev.map(x => x.id === it.id ? { ...x, purchased } : x));
+    } catch (error) {
+      if (error?.status === 401) navigate("/login", { replace: true });
+      else setSaveError("Couldn’t save the change to " + it.name + ". Please try again.");
+    } finally {
+      setPending(ids => ids.filter(key => key !== it.id));
+    }
   };
 
   const clearAll = async () => {
@@ -331,7 +343,7 @@ export default function ListDetail() {
 
       <div className="lm-card workspace-content anim-fade">
         <div className="lm-card__header workspace-content-header">
-          <span className="eyebrow" style={{ fontSize: 11 }}>Manage items</span>
+          <span className="eyebrow" style={{ fontSize: 11 }} role="status">{pending.length ? "Saving…" : "Manage items"}</span>
           <div style={{ display: "flex", gap: 8 }}>
             <button
               type="button"
@@ -339,7 +351,7 @@ export default function ListDetail() {
               className={"btn btn-sm " + (shoppingMode ? "btn-primary" : "btn-outline")}
             >
               <i className={`bi ${shoppingMode ? "bi-bag-check-fill" : "bi-bag"}`} />
-              {shoppingMode ? "Shopping" : "Shop"}
+              {shoppingMode ? "Exit shop" : "Shop"}
             </button>
             <button type="button" className="btn btn-ghost btn-sm" onClick={load} title="Refresh">
               <i className="bi bi-arrow-clockwise" />
@@ -353,10 +365,11 @@ export default function ListDetail() {
         </div>
 
         <div className="lm-card__body workspace-content-body">
+          {saveError && <div role="alert" className="alert alert-danger">{saveError}</div>}
           {shoppingMode && items.length > 0 && (
             <div style={{ padding: 16, background: "var(--color-primary-soft)", borderRadius: "var(--radius-md)", border: "1px solid color-mix(in srgb, var(--color-primary) 20%, transparent)" }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
-                <span style={{ fontWeight: 700, fontSize: 13.5 }}>Progress</span>
+                <span style={{ fontWeight: 700, fontSize: 13.5 }}>{items.length - purchasedCount} to buy</span>
                 <span className="lm-badge lm-badge--brand">{purchasedCount} / {items.length}</span>
               </div>
               <div className="lm-progress">
@@ -553,8 +566,22 @@ export default function ListDetail() {
           ) : filteredSorted.length === 0 ? (
             <div className="lm-empty">
               <div className="lm-empty__art"><i className="bi bi-inbox" /></div>
-              <h3 className="lm-empty__title">No items</h3>
-              <p className="lm-empty__desc">{items.length === 0 ? "Add your first item using the form above." : "No items match your filters."}</p>
+              {items.length === 0 ? (
+                <h3 className="lm-empty__title">This list is empty</h3>
+              ) : shoppingMode && purchasedCount === items.length ? (
+                <h3 className="lm-empty__title" role="status">All done! Every item is bought.</h3>
+              ) : (
+                <h3 className="lm-empty__title">No matching items</h3>
+              )}
+              {shoppingMode && purchasedCount === items.length ? (
+                <button type="button" className="btn btn-primary" onClick={() => {
+                  setShoppingMode(false); setSearch(""); setFilterExp("all");
+                }}>Back to full list</button>
+              ) : items.length > 0 ? (
+                <button type="button" className="btn btn-outline" onClick={() => {
+                  setSearch(""); setFilterExp("all");
+                }}>Clear filters</button>
+              ) : canEdit && <p className="lm-empty__desc">Add your first item above.</p>}
             </div>
           ) : !shoppingMode ? (
             <div className="workspace-items">
@@ -566,7 +593,7 @@ export default function ListDetail() {
                       type="button"
                       onClick={() => togglePurchased(it)}
                       className={"lm-item__check" + (it.purchased ? " is-checked" : "")}
-                      disabled={!canEdit}
+                      disabled={!canEdit || pending.includes(it.id)}
                       aria-pressed={!!it.purchased}
                       aria-label={`${it.purchased ? "Mark unpurchased" : "Mark purchased"}: ${it.name}`}
                     >
@@ -686,8 +713,9 @@ export default function ListDetail() {
                   key={it.id}
                   className={"lm-shop-card" + (it.purchased ? " is-purchased" : "")}
                   onClick={() => togglePurchased(it)}
-                  role="button"
-                  tabIndex={0}
+                  role={canEdit ? "button" : undefined}
+                  aria-disabled={canEdit ? pending.includes(it.id) : undefined}
+                  tabIndex={canEdit ? 0 : -1}
                   onKeyDown={(e) => {
                     if (e.key === " " || e.key === "Enter") {
                       e.preventDefault();
