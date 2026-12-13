@@ -3,10 +3,18 @@ const {chromium:launcher} = require('playwright-core');
 const fs = require('fs');
 const assert = require('node:assert');
 (async()=>{
+  const path=require("path");
+  const bin=path.join(path.dirname(require.resolve('@sparticuz/chromium')),'../bin/al2023.tar.br');
+  const libs=fs.mkdtempSync('/tmp/browser-libs-');
+  const tar=require('node:zlib').brotliDecompressSync(fs.readFileSync(bin));
+  require('child_process').execFileSync('tar',['-xf','-','-C',libs],{input:tar});
+  const folder=path.dirname(fs.readdirSync(libs,{recursive:true}).find(name=>name.endsWith('libnss3.so')));
+  process.env.LD_LIBRARY_PATH=path.join(libs,folder)+':'+(process.env.LD_LIBRARY_PATH||'');
   const browser=await launcher.launch({args:chromium.args,executablePath:await chromium.executablePath(),headless:true});
   try {
     const page=await browser.newPage();
     page.setDefaultTimeout(15000);
+    page.on('console', msg=>{if(msg.type()==='error') console.log(msg.text().slice(0,100))});
     page.on('pageerror', e=>console.log('PAGE ERROR',e.message.slice(0,160)));
     await page.route('**/*',route=>{
       const url=new URL(route.request().url());
@@ -35,7 +43,7 @@ const assert = require('node:assert');
     await page.setViewportSize({width:1366,height:800});
     const png=await page.evaluate(()=>{const canvas=document.createElement('canvas');canvas.width=680;canvas.height=240;const ctx=canvas.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,680,240);ctx.fillStyle='black';ctx.font='56px sans-serif';ctx.fillText('Milk',35,88);ctx.fillText('Bread',35,176);return canvas.toDataURL().split(',')[1]});
     await page.locator('input[type=file]').setInputFiles({name:'printed.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')});
-    await page.getByText(/Check the text below/).waitFor({timeout:35000});
+    await page.getByText(/Check the text below|Could not read that photo/).waitFor({timeout:35000});
     assert.match(await page.getByLabel('Grocery text').inputValue(),/Milk[\s\S]*Bread/i);
     await fits();
     console.log('Desktop photo recognition and width passed');
