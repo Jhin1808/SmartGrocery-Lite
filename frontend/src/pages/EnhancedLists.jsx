@@ -385,7 +385,7 @@ function Toasts({ items, onDismiss }) {
           </span>
           <div className="lm-toast__body">{t.message}</div>
           {t.action && (
-            <button type="button" className="btn btn-ghost btn-sm" onClick={t.action.onClick}>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => { onDismiss(t.id); t.action.onClick(); }}>
               {t.action.label}
             </button>
           )}
@@ -1135,7 +1135,7 @@ export default function EnhancedLists({ requestedId, onNavigate }) {
                 onClick={() => setRevision(v => v + 1)}><i className="bi bi-arrow-clockwise" /> Refresh items</button>
               {isOwner ? <button className="btn btn-secondary" onClick={openRename}><i className="bi bi-pencil" /> Rename</button>
                 : <button className="btn btn-secondary" onClick={toggleHiddenSelected}>{selectedList.hidden ? "Unhide list" : "Hide list"}</button>}
-              {!!selectedItems.length && !itemError && !loading && (
+              {isOwner && !!selectedItems.length && !itemError && !loading && (
                 <RepeatTrip key={selectedId} name={selectedName} items={selectedItems} disabled={clearing || adding} />
               )}
               {canEdit && !!selectedItems.length && !itemError && !loading && (
@@ -1166,7 +1166,6 @@ export default function EnhancedLists({ requestedId, onNavigate }) {
             ) : loading || clearing ? (
               <p role="status">{clearing ? "Clearing items…" : "Loading items…"}</p>
             ) : (
-              <>
               <>
                 {shoppingMode && (
                   <div style={{ padding: 16, background: "var(--color-primary-soft)", borderRadius: "var(--radius-md)", border: "1px solid color-mix(in srgb, var(--color-primary) 20%, transparent)" }}>
@@ -1204,12 +1203,6 @@ export default function EnhancedLists({ requestedId, onNavigate }) {
                       <button type="submit" className="btn btn-primary" disabled={adding || !drafts[selectedId]?.name?.trim()}>
                         <i className="bi bi-plus-lg" /> {adding ? "Adding" : "Add"}
                       </button>
-                    </div>
-                    <div className="entry-extras">
-                      <button type="button" aria-expanded={showDetails} onClick={() => setShowDetails(v => !v)}>
-                        <i className="bi bi-sliders" /> Quantity & details
-                      </button>
-                      {FEATURE_CATALOG && <button type="button" onClick={() => setScannerOpen(true)}><i className="bi bi-upc-scan" /> Scan barcode</button>}
                     </div>
                     {showDetails && (
                       <div className="lm-add-details">
@@ -1319,7 +1312,12 @@ export default function EnhancedLists({ requestedId, onNavigate }) {
                   </form>
                 )}
                 {!shoppingMode && canEdit && (
-                  <GroceryImport key={selectedId} existing={selectedItems} onAdd={async row => {
+                  <GroceryImport key={selectedId} actions={<>
+                      <button type="button" aria-expanded={showDetails} onClick={() => setShowDetails(v => !v)}>
+                        <i className="bi bi-sliders" /> Quantity & details
+                      </button>
+                      {FEATURE_CATALOG && <button type="button" onClick={() => setScannerOpen(true)}><i className="bi bi-upc-scan" /> Scan barcode</button>}
+                  </>} existing={selectedItems} onAdd={async row => {
                     const item = await safeAddItem(selectedId, row);
                     resetFilters();
                     setItemsByList(m => ({ ...m, [selectedId]: [...(m[selectedId] || []), item] }));

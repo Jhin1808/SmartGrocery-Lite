@@ -98,7 +98,7 @@
 
 /* Shopping list */
 .grocery-workspace .workspace-content { --inset: clamp(18px,2.2vw,32px); }
-.trip-heading, .trip-counts, .trip-actions, .trip-tools, .entry-extras, .trip-result {
+.trip-heading, .trip-counts, .trip-actions, .trip-tools, .trip-result {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -117,12 +117,12 @@
 .trip-entry > .lm-typeahead { min-width: 0; }
 .trip-entry .form-control { min-height: 50px; background: var(--surface); border: 1px solid #729681; }
 .trip-entry .btn { padding-inline: 22px; }
-.entry-extras { margin-top: 4px; }
-.entry-extras button, .workspace-content .grocery-import .gi-actions > button:only-child {
+.workspace-content .grocery-import > .gi-actions:first-child { gap: 4px 12px; }
+.workspace-content .grocery-import > .gi-actions:first-child button {
   border: 0; border-radius: 6px; padding: 6px; min-height: 40px;
   background: none; color: var(--color-primary); font-weight: 600; font-size: 14px;
 }
-.entry-extras button:hover { background: var(--surface-hover); }
+.workspace-content .grocery-import > .gi-actions:first-child button:hover { background: var(--surface-hover); }
 .workspace-content .grocery-import { margin: -10px 0 0; }
 .trip-fields { grid-column: 1/-1; display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,165px),1fr)); gap: 12px; padding-block: 8px; }
 .trip-fields label { min-width: 0; font-size: 13px; font-weight: 650; }
