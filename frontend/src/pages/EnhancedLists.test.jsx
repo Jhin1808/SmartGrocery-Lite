@@ -211,3 +211,28 @@ test("retries item loads without showing an empty list", async () => {
   fireEvent.click(await screen.findByText("Try again"));
   await screen.findByText("Bread");
 });
+
+test("restores the last list in this tab and keeps manual selections separate by user", async () => {
+  sessionStorage.setItem("shopping-list:1", "8");
+  apiSafe.safeGetLists.mockResolvedValue([{ id: 4, name: "First", owner_id: 1 }, { id: 8, name: "Second", owner_id: 1 }]);
+  render(<EnhancedLists />);
+  await screen.findByRole("heading", { name: "Second" });
+  fireEvent.click(screen.getByRole("button", { name: /First/ }));
+  await waitFor(() => expect(sessionStorage.getItem("shopping-list:1")).toBe("4"));
+  expect(sessionStorage.getItem("shopping-list:2")).toBeNull();
+});
+
+test("keeps undeleted items visible if clearing a list stops early", async () => {
+  apiSafe.safeGetLists.mockResolvedValue([{ id: 4, name: "Dinner", owner_id: 1 }]);
+  apiSafe.safeGetItems.mockResolvedValue([{ id: 1, name: "Bread", quantity: 1 }, { id: 2, name: "Pears", quantity: 2 }]);
+  apiSafe.safeDeleteItem.mockResolvedValueOnce(null).mockRejectedValueOnce(new Error("Offline"));
+  render(<EnhancedLists />);
+  await screen.findByText("Bread");
+  fireEvent.click(screen.getByLabelText("List options"));
+  fireEvent.click(screen.getByText("Clear all items"));
+  expect(apiSafe.safeDeleteItem).not.toHaveBeenCalled();
+  fireEvent.click(within(screen.getByRole("dialog")).getByText("Clear all items"));
+  await screen.findByText(/Stopped clearing/);
+  expect(screen.getByText("Pears")).toBeInTheDocument();
+  expect(screen.queryByText("Bread")).toBeNull();
+});

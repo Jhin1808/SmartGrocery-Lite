@@ -381,7 +381,7 @@ export default function Templates() {
     (async () => {
       try {
         const data = await safeGetLists(false);
-        setLists(Array.isArray(data) ? data.filter((l) => !l.hidden) : []);
+        setLists(Array.isArray(data) ? data.filter(l => !l.hidden && (l.owner_id === user.id || l.role === "editor")) : []);
       } catch {
         setLists([]);
       }

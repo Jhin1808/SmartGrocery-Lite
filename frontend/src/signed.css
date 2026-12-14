@@ -133,7 +133,15 @@
 .workspace-items .lm-item .lm-item__name { font-weight: 650; font-size: 17px; }
 .workspace-items .lm-item.is-purchased { background: transparent; }
 .workspace-items .lm-item__actions .btn { min-width: 40px; }
-.workspace-items .lm-item__qty { color: var(--text-secondary); font-size: 15px; }
+.workspace-items .lm-item__qty { color: var(--text-secondary); font-size: 15px; padding: 0; background: none; border: 0; }
+.grocery-symbol { width: 42px; height: 42px; flex-shrink: 0; display: grid; place-items: center; border-radius: 12px; }
+.workspace-items .lm-item__body { gap: 2px; }
+.workspace-items .lm-item__check:not(.is-checked) { border-color: #99ada2; }
+.grocery-workspace .workspace-items .lm-item__actions[hidden] { display: none; }
+.workspace-items .lm-item .lm-item__actions button { min-width: 44px; }
+.workspace-items .lm-item__main .lm-item__body { min-width: 0; }
+.workspace-items .item-aisle { overflow-wrap: anywhere; }
+.grocery-workspace .workspace-shop-grid .lm-shop-card__name { overflow-wrap: anywhere; white-space: normal; }
 .workspace-shop-grid .grocery-group { margin: 12px 0 2px; font-size: 19px; letter-spacing: -.02em; }
 .trip-tools, .trip-fields, .help-topics details[open] p { animation: reveal-row .18s ease-out; }
 @keyframes reveal-row { from { opacity: 0; transform: translateY(-4px); } }
@@ -183,6 +191,27 @@
   .app-main--nav > .grocery-workspace { padding: 6px 10px 24px; }
   .grocery-workspace .workspace-content { --inset: 15px; }
   .trip-actions { width: 100%; gap: 6px; }
+  .trip-heading { gap: 10px; }
+  .personal-label { display: none; }
+  .workspace-content .workspace-content-body { gap: 8px; }
+  .workspace-content .grocery-import { margin: -4px 0 0; }
+  .workspace-content .grocery-import > .gi-actions:first-child { gap: 4px; justify-content: space-between; }
+  .workspace-content .grocery-import > .gi-actions:first-child button { padding-inline: 2px; font-size: 13px; }
+  .trip-find { padding-top: 10px; }
+  .grocery-workspace .workspace-items .lm-item:not(.is-editing) {
+    grid-template-columns: 34px minmax(0,1fr) auto 88px;
+    grid-template-areas: "check main info actions";
+    gap: 5px;
+    padding: 10px 0;
+  }
+  .workspace-items .lm-item:not(.is-editing) .workspace-item-info { flex-direction: column; align-items: end; }
+  .workspace-items .lm-item:not(.is-editing) .workspace-item-info .lm-badge { display: none; }
+  .workspace-items .lm-item .lm-item__name { font-size: 16px; }
+  .workspace-items .lm-item .lm-item__main { align-items: center; }
+  .workspace-items .lm-item.is-editing { grid-template-columns: minmax(0,1fr) 88px; grid-template-areas: "main main" "info actions"; }
+  .workspace-items .lm-item.is-editing .lm-item__check { display: none; }
+  .workspace-items .lm-item.is-editing .workspace-item-info :is(input[type=number],input[type=date]) { min-width: 0; max-width: 100%; }
+  .workspace-items .lm-item:not(:has(.lm-item__actions:not([hidden]))):not(.is-editing) { grid-template-columns: 34px minmax(0,1fr) auto 0; }
   .trip-actions .btn { padding-inline: 10px; }
   .trip-actions > button:first-child { flex: 1; }
   .trip-find .btn, .trip-entry .btn { padding-inline: 12px; }
@@ -191,6 +220,12 @@
   .app-main--nav .everyday-tabs button { padding-inline: 4px; font-size: 13px; flex: 1; }
   .app-main--nav .everyday-page :is(.everyday-destination,.everyday-paper), .app-main--nav .store-search, .help-topics, .profile-grid .lm-card__body { padding: 16px; }
   .app-main--nav .lm-add-details__grid { grid-template-columns: minmax(0,1fr); }
+}
+@media (max-width: 490px) {
+  .workspace-items .grocery-symbol, .workspace-items .lm-item__thumb { display: none; }
+  .workspace-items .lm-item.is-editing { grid-template-columns: minmax(0,1fr); grid-template-areas: "main" "info" "actions"; }
+  .workspace-items .lm-item.is-editing .workspace-item-info { display: grid; grid-template-columns: 1fr 2fr; }
+  .workspace-items .lm-item.is-editing .lm-item__actions { justify-content: end; }
 }
 @media (prefers-reduced-motion: reduce) {
   .app-main--nav *, .shop-nav * { transition: none !important; animation: none !important; }

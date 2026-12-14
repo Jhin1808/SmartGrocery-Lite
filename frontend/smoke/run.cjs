@@ -58,6 +58,7 @@ if(url.pathname.endsWith('/kroger/status'))json={configured:true};
     await page.setViewportSize({width:375,height:812});
 const shot=async tag=>{const data=(await page.screenshot({type:'jpeg',quality:38,animations:'disabled'})).toString('base64');data.match(/.{1,1700}/g).forEach((s,i)=>console.log('SHOT'+tag+'_'+i+'_'+s))};
 signed=true;
+const clickButton=name=>page.getByRole("button",{name,exact:true}).click();
 const visit=async route=>page.goto('https://local.test/'+route);
 await visit('lists');
 await page.locator('.workspace-list-title').waitFor();
@@ -70,6 +71,10 @@ await shot('lists');
 await page.setViewportSize({width:375,height:812});
 await click('Switch or create a list');await fits();await click('Switch or create a list');
 await click('Quantity & details');await fits();await click('Quantity & details');
+await page.getByLabel("Edit Carrots").click();await fits();await clickButton('Cancel');
+await click('Share');await page.getByRole("dialog").waitFor();await fits();await page.keyboard.press('Escape');
+await click('Switch or create a list');await click('Household');await page.locator('.trip-heading').getByText(/View only/).waitFor();assert.equal(await page.getByLabel("Item name").count(),0);
+await click('Switch or create a list');await click('Dinner');await page.getByLabel('Item name',{exact:true}).waitFor();
 await click('Sort & filter');
 await page.getByLabel('Search items').fill('unmatched');
 await click('Clear filters');await fits();
@@ -87,8 +92,8 @@ await fits();
 for (const route of ['account','everyday','recipes','templates','stores','help']){
  await visit(route);await page.locator('main h1, main .lm-empty__title, main .alert').first().waitFor();
  if(route==='help'){await page.getByLabel('Search help').fill('password');await click('How do I change my password?')}
- if(route==='account')await click('Security');
- if(route==='everyday'){await click('Buy again');await click('Use soon');await click('My regulars')}
+ if(route==='account'){await click('Security');await shot('account')}
+ if(route==='everyday'){await click('Buy again');await click('Use soon');await click('My regulars');await page.setViewportSize({width:375,height:812});await shot('everyday')}
  for (const width of [320,375,768,1366]){
   await page.setViewportSize({width,height:812});await fits();
  }

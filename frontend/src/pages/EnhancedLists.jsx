@@ -15,7 +15,8 @@ import {
   safeGetShareLink,
 } from "../apiSafe";
 import { FEATURE_CATALOG } from "../api";
-import CategoryBadge, { categoryColor, categoryIcon } from "../components/CategoryBadge";
+import CategoryBadge from "../components/CategoryBadge";
+import GroceryIcon from "../components/GroceryIcon";
 import WeightDisplay from "../components/WeightDisplay";
 import PriceDisplay from "../components/PriceDisplay";
 import ItemTypeahead from "../components/ItemTypeahead";
@@ -276,11 +277,12 @@ function ShareSheet({
             {showInvites && (
               <form onSubmit={onSubmit} className="lm-share-invite" style={{ marginBottom: 12 }}>
                 <div className="form-field" style={{ flex: 1, minWidth: 0 }}>
-                  <label className="form-label">Email</label>
+                  <label className="form-label" htmlFor="invite-email">Email</label>
                   <input
                     type="email"
                     className="form-control"
                     placeholder="friend@example.com"
+                    id="invite-email"
                     value={shareEmail}
                     onChange={(e) => setShareEmail(e.target.value)}
                     required
@@ -289,8 +291,8 @@ function ShareSheet({
                   />
                 </div>
                 <div className="form-field" style={{ width: 140 }}>
-                  <label className="form-label">Role</label>
-                  <div className="lm-role-toggle">
+                  <span className="form-label" id="invite-role">Role</span>
+                  <div className="lm-role-toggle" role="group" aria-labelledby="invite-role">
                     <button
                       type="button"
                       className={"lm-role-toggle__btn" + (shareRole === "viewer" ? " is-active" : "")}
@@ -439,6 +441,7 @@ export default function EnhancedLists({ requestedId, onNavigate }) {
 
   const [lists, setLists] = useState([]);
   const [selectedId, setSelectedId] = useState(null);
+  const lastListKey = "shopping-list:" + me?.id;
   const [listPickerOpen, setListPickerOpen] = useState(false);
   const [listQuery, setListQuery] = useState("");
   const [listSort, setListSort] = useState({ key: "name", dir: "asc" });
@@ -620,7 +623,9 @@ export default function EnhancedLists({ requestedId, onNavigate }) {
       setSelectedId(prev => {
         if (available.some(list => list.id === prev)) return prev;
         if (requestedId !== undefined) return available.find(list => list.id === requestedId)?.id ?? null;
-        return available[0]?.id ?? null;
+        let recent;
+        try { recent = Number(sessionStorage.getItem(lastListKey)); } catch {}
+        return available.find(list => list.id === recent)?.id ?? available[0]?.id ?? null;
       });
     } catch {
       if (request === listRequest.current) setLoadError(true);
@@ -644,6 +649,7 @@ export default function EnhancedLists({ requestedId, onNavigate }) {
   useEffect(() => {
     if (!selectedId) return;
     let current = true;
+    try { sessionStorage.setItem(lastListKey, String(selectedId)); } catch {}
     setFetching(true);
     setItemError(false);
     safeGetItems(selectedId, { strict: true }).then(items => {
@@ -654,7 +660,7 @@ export default function EnhancedLists({ requestedId, onNavigate }) {
       if (current) setFetching(false);
     });
     return () => { current = false; };
-  }, [selectedId, revision]);
+  }, [selectedId, revision, lastListKey]);
 
   const onCreateList = async (e) => {
     e.preventDefault();
@@ -1066,13 +1072,13 @@ export default function EnhancedLists({ requestedId, onNavigate }) {
                             <span className="truncate">{list.name}</span>
                           </span>
                           <span className="lm-list__item-sub">
-                            {!loaded ? (list.shared ? "Shared list" : "Personal list") : total === 0 ? "Empty list" : `${pending} to buy · ${total} items`}
+                            {!loaded ? (list.shared ? "Shared list" : "Personal list") : total === 0 ? "Empty list" : `${total} ${total === 1 ? "item" : "items"}`}
                           </span>
                           </span>
                         </button>
                         {(pending > 0 || isListOwner) && (
                           <div className="lm-list__item-actions">
-                            {pending > 0 && <span className="lm-badge lm-badge--brand">{pending}</span>}
+                            {pending > 0 && <span className="lm-badge lm-badge--brand" title="Still to buy">{pending}</span>}
                             {isListOwner && (
                               <button
                                 type="button"
@@ -1114,7 +1120,7 @@ export default function EnhancedLists({ requestedId, onNavigate }) {
             <header className="trip-heading">
               <div>
                 <h2 className="workspace-list-title">{selectedName}</h2>
-                <p>{isOwner ? selectedList.shared ? "Shared list" : "Personal list" : canEdit ? "Shared with you · Can edit" : "Shared with you · View only"}</p>
+                <p className={isOwner && !selectedList.shared ? "personal-label" : ""}>{isOwner ? selectedList.shared ? "Shared list" : "Personal list" : canEdit ? "Shared with you · Can edit" : "Shared with you · View only"}</p>
               </div>
               <div className="trip-actions">
                 <button type="button" className="btn btn-primary" onClick={changeMode}
@@ -1214,6 +1220,9 @@ export default function EnhancedLists({ requestedId, onNavigate }) {
                           <label>Note<input className="form-control" placeholder="Size or substitution" maxLength={240}
                             value={drafts[selectedId]?.description ?? ""} onChange={e => updateDraft(selectedId, { description: e.target.value })} /></label>
                         </div>
+                        {FEATURE_CATALOG && <button type="button" className="btn btn-secondary" onClick={() => setScannerOpen(true)}>
+                          <i className="bi bi-upc-scan" /> Scan barcode
+                        </button>}
                         <div className="lm-add-details__row">
                           {drafts[selectedId]?.product_image_url && (
                             <img
@@ -1241,10 +1250,11 @@ export default function EnhancedLists({ requestedId, onNavigate }) {
 
                         <div className="lm-add-details__grid">
                           <div className="form-field">
-                            <label className="form-label">Brand</label>
+                            <label className="form-label" htmlFor="add-brand">Brand</label>
                             <input
                               type="text"
                               className="form-control"
+                              id="add-brand"
                               placeholder="e.g. Horizon"
                               value={drafts[selectedId]?.brand ?? ""}
                               onChange={(e) => updateDraft(selectedId, { brand: e.target.value || null })}
@@ -1252,13 +1262,14 @@ export default function EnhancedLists({ requestedId, onNavigate }) {
                             />
                           </div>
                           <div className="form-field">
-                            <label className="form-label">Weight</label>
+                            <label className="form-label" htmlFor="add-weight">Weight</label>
                             <div style={{ display: "flex", gap: 6 }}>
                               <input
                                 type="number"
                                 min="0"
                                 step="0.01"
                                 className="form-control"
+                                id="add-weight"
                                 placeholder="0"
                                 value={drafts[selectedId]?.weight_value ?? ""}
                                 onChange={(e) => updateDraft(selectedId, { weight_value: e.target.value })}
@@ -1266,6 +1277,7 @@ export default function EnhancedLists({ requestedId, onNavigate }) {
                               />
                               <select
                                 className="form-select"
+                                aria-label="Weight unit"
                                 value={drafts[selectedId]?.weight_unit ?? ""}
                                 onChange={(e) => updateDraft(selectedId, { weight_unit: e.target.value || null })}
                                 style={{ height: 36 }}
@@ -1282,13 +1294,14 @@ export default function EnhancedLists({ requestedId, onNavigate }) {
                             </div>
                           </div>
                           <div className="form-field">
-                            <label className="form-label">Price</label>
+                            <label className="form-label" htmlFor="add-price">Price</label>
                             <div style={{ display: "flex", gap: 6 }}>
                               <input
                                 type="number"
                                 min="0"
                                 step="0.01"
                                 className="form-control"
+                                id="add-price"
                                 placeholder="0.00"
                                 value={drafts[selectedId]?.price ?? ""}
                                 onChange={(e) => updateDraft(selectedId, { price: e.target.value })}
@@ -1296,6 +1309,7 @@ export default function EnhancedLists({ requestedId, onNavigate }) {
                               />
                               <select
                                 className="form-select"
+                                aria-label="Price source"
                                 value={drafts[selectedId]?.price_source ?? "user"}
                                 onChange={(e) => updateDraft(selectedId, { price_source: e.target.value })}
                                 style={{ height: 36 }}
@@ -1316,7 +1330,6 @@ export default function EnhancedLists({ requestedId, onNavigate }) {
                       <button type="button" aria-expanded={showDetails} onClick={() => setShowDetails(v => !v)}>
                         <i className="bi bi-sliders" /> Quantity & details
                       </button>
-                      {FEATURE_CATALOG && <button type="button" onClick={() => setScannerOpen(true)}><i className="bi bi-upc-scan" /> Scan barcode</button>}
                   </>} existing={selectedItems} onAdd={async row => {
                     const item = await safeAddItem(selectedId, row);
                     resetFilters();
@@ -1406,7 +1419,8 @@ export default function EnhancedLists({ requestedId, onNavigate }) {
                                 <input
                                   type="text"
                                   className="form-control"
-                                  placeholder="Description"
+                                  placeholder="Note"
+                                  aria-label="Edit item note"
                                   value={draft.description || ""}
                                   onChange={(e) => updateEditDraft(item.id, { description: e.target.value })}
                                   style={{ height: 32, fontSize: 12.5 }}
@@ -1423,13 +1437,7 @@ export default function EnhancedLists({ requestedId, onNavigate }) {
                                     onError={(e) => { e.currentTarget.style.display = "none"; }}
                                   />
                                 ) : (
-                                  <span
-                                    className="lm-item__thumb lm-item__thumb--placeholder"
-                                    style={{ background: categoryColor(item.category) + "22", color: categoryColor(item.category) }}
-                                    aria-hidden="true"
-                                  >
-                                    <i className={`bi ${categoryIcon(item.category)}`} />
-                                  </span>
+                                  <GroceryIcon item={item} />
                                 )}
                                 <div className="lm-item__body">
                                   <div className="lm-item__row-top">
@@ -1438,7 +1446,7 @@ export default function EnhancedLists({ requestedId, onNavigate }) {
                                     {item.brand && <span className="lm-item__brand">{item.brand}</span>}
                                   </div>
                                   <div className="lm-item__row-pills">
-                                    {item.category ? <CategoryBadge category={item.category} subcategory={item.subcategory} /> : <span className="item-aisle">{department(item)[1]}</span>}
+                                    <span className="item-aisle">{department(item)[1]}{item.subcategory ? " · " + item.subcategory : ""}</span>
                                     <WeightDisplay
                                       value={item.weight_value}
                                       unit={item.weight_unit}
@@ -1461,6 +1469,7 @@ export default function EnhancedLists({ requestedId, onNavigate }) {
                                       {item.expiry && (
                                         <span>
                                           <i className="bi bi-calendar3" /> {item.expiry}
+                                          <span className="d-md-none ms-1"><ExpiryPill expiry={item.expiry} /></span>
                                         </span>
                                       )}
                                     </div>
@@ -1502,13 +1511,13 @@ export default function EnhancedLists({ requestedId, onNavigate }) {
                           <div className="lm-item__actions" hidden={!canEdit}>
                             {isEd ? (
                               <>
-                                <IconBtn icon="bi-check-lg" label="Save" onClick={() => saveEdit(item.id)} />
+                                <IconBtn icon="bi-check-lg" label={"Save " + item.name} onClick={() => saveEdit(item.id)} />
                                 <IconBtn icon="bi-x-lg" label="Cancel" onClick={() => cancelEdit(item.id)} />
                               </>
                             ) : (
                               <>
-                                <IconBtn icon="bi-pencil" label="Edit" onClick={() => startEdit(item)} disabled={!canEdit} />
-                                <IconBtn icon="bi-trash3" label="Delete" onClick={() => askDelete(item)} disabled={!canEdit} danger />
+                                <IconBtn icon="bi-pencil" label={"Edit " + item.name} onClick={() => startEdit(item)} disabled={!canEdit} />
+                                <IconBtn icon="bi-trash3" label={"Delete " + item.name} onClick={() => askDelete(item)} disabled={!canEdit} danger />
                               </>
                             )}
                           </div>
@@ -1550,19 +1559,13 @@ export default function EnhancedLists({ requestedId, onNavigate }) {
                               onError={(e) => { e.currentTarget.style.display = "none"; }}
                             />
                           ) : (
-                            <span
-                              className="lm-shop-card__thumb lm-shop-card__thumb--placeholder"
-                              style={{ background: categoryColor(item.category) + "22", color: categoryColor(item.category) }}
-                              aria-hidden="true"
-                            >
-                              <i className={`bi ${categoryIcon(item.category)}`} />
-                            </span>
+                            <GroceryIcon item={item} />
                           )}
                           <div style={{ minWidth: 0, flex: 1 }}>
                             <span className="lm-shop-card__name">{item.name}</span>
                             {item.brand && <span className="lm-shop-card__brand">{item.brand}</span>}
                             <div className="lm-shop-card__pills">
-                              {item.category ? <CategoryBadge category={item.category} subcategory={item.subcategory} /> : <span className="item-aisle">{department(item)[1]}</span>}
+                              <span className="item-aisle">{department(item)[1]}{item.subcategory ? " · " + item.subcategory : ""}</span>
                               <WeightDisplay value={item.weight_value} unit={item.weight_unit} fallback={null} />
                               <PriceDisplay
                                 price={item.price}
@@ -1626,10 +1629,11 @@ export default function EnhancedLists({ requestedId, onNavigate }) {
       >
         <form id="rename-form" onSubmit={submitRename}>
           <div className="form-field">
-            <label className="form-label">List name</label>
+            <label className="form-label" htmlFor="rename-list">List name</label>
             <input
               type="text"
               className="form-control"
+              id="rename-list"
               value={renameValue}
               onChange={(e) => setRenameValue(e.target.value)}
               autoFocus

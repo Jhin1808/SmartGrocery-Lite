@@ -107,7 +107,11 @@ export default function ItemTypeahead({
 
   // Run search when debounced value changes
   useEffect(() => {
-    if (!FEATURE_CATALOG) {
+    const id = ++reqIdRef.current;
+    if (!FEATURE_CATALOG || debounced !== value) {
+      setLoading(false);
+      setError("");
+      setActive(-1);
       setResults([]);
       setHasExactMatch(false);
       return;
@@ -119,7 +123,6 @@ export default function ItemTypeahead({
       setHasExactMatch(false);
       return;
     }
-    const id = ++reqIdRef.current;
     setLoading(true);
     setError("");
     apiCatalogSearch({ q, category, pageSize: maxResults * 2 })
@@ -134,7 +137,7 @@ export default function ItemTypeahead({
           .map((x) => ({ ...x.p, _quality: x.quality }));
         setResults(scored);
         setHasExactMatch(scored.some((x) => x._quality === "exact" || x._quality === "starts"));
-        setOpen(true);
+        if (document.activeElement === inputRef.current) setOpen(true);
       })
       .catch((e) => {
         if (id !== reqIdRef.current) return;
@@ -145,7 +148,7 @@ export default function ItemTypeahead({
       .finally(() => {
         if (id === reqIdRef.current) setLoading(false);
       });
-  }, [debounced, category, maxResults, minChars]);
+  }, [value, debounced, category, maxResults, minChars]);
 
   const q = (value || "").trim();
   const showAddCustom = q.length >= minChars && !hasExactMatch && onSubmitCustom;
@@ -167,7 +170,7 @@ export default function ItemTypeahead({
     }
     if (e.key === "Enter") {
       // If a result is highlighted, pick it.
-      if (active >= 0 && active < results.length) {
+      if (open && active >= 0 && active < results.length) {
         e.preventDefault();
         handlePick(results[active]);
         return;
@@ -224,7 +227,7 @@ export default function ItemTypeahead({
           <span className="lm-spinner" />
         </span>
       )}
-      {open && (results.length > 0 || error || (q.length >= minChars && !loading)) && (
+      {FEATURE_CATALOG && open && value === debounced && (results.length > 0 || error || (q.length >= minChars && !loading)) && (
         <div className="lm-typeahead__menu" role="listbox">
           {error && <div className="lm-typeahead__error">{error}</div>}
 

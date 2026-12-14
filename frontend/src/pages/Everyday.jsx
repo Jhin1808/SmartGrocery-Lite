@@ -195,7 +195,7 @@ export default function Everyday() {
               })}
             </ul>
             {tab === "staples" && <>
-              {data.staples.length > 1 && <p className="everyday-batch-note">Add all missing keeps other groceries as they are.{data.restocked_list_ids.includes(Number(targetId)) ? " You’ve restocked this list this week." : ""}</p>}
+              {!search && data.staples.length > 1 && <p className="everyday-batch-note">Add all missing keeps other groceries as they are.{data.restocked_list_ids.includes(Number(targetId)) ? " You’ve restocked this list this week." : ""}</p>}
               {lists.length > 0 && <details className="everyday-save-regular" open={addingRegular || !data.staples.length} onToggle={(event) => { if (data.staples.length) setAddingRegular(event.currentTarget.open); }}>
                 <summary ref={regularToggle} hidden={!data.staples.length}>{data.staples.length ? "Save another regular grocery" : "Save a grocery you buy often"}</summary>
                 <form className="everyday-pin-form" onSubmit={saveRegular}>
