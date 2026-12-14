@@ -1,3 +1,4 @@
+import RepeatTrip from "../components/RepeatTrip";
 import BrandMark from "../components/BrandMark";
 import GroceryImport from "../components/GroceryImport";
 import { groupGroceries } from "../groceries";
@@ -111,6 +112,16 @@ export default function DemoLists() {
                 {items.length && boughtCount === items.length ? "All done!" : (items.length - boughtCount) + " to buy"} · {boughtCount} bought
               </p>
               <div className="shopping-tools">
+              {items.length > 0 && <RepeatTrip key={selectedId} name={selectedList.name} items={items}
+                onGuestCopy={name => {
+                  const copy = demoCreateList(name, items);
+                  setLists(demoGetLists());
+                  setItems(demoGetItems(copy.id));
+                  setHideBought(false);
+                  setSelectedId(copy.id);
+                  setItemName("");
+                  setNotice("Created " + name + " with all items unchecked.");
+                }} />}
               {(boughtCount > 0 || hideBought) && <button type="button" className="simple-demo-link"
                 onClick={() => setHideBought(value => !value)}>{hideBought ? "Show all items" : "Hide bought"}</button>}
               {items.length > 0 && <button type="button" className="simple-demo-link" aria-pressed={grouped}
