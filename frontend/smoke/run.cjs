@@ -27,7 +27,8 @@ const assert = require('node:assert');
         let json=[];
 if(method==='POST' && url.pathname.endsWith('/lists/'))return route.fulfill({headers,json:{id:23}});
 if(method==='POST' && url.pathname.endsWith('/23/items'))return route.fulfill({headers,status:400,json:{detail:'test'}});
-        if(url.pathname.endsWith('/7/items'))json=[{id:8,name:'Carrots',quantity:1,purchased:false},{id:9,name:'Sirloin steak',category:'beverages.tea',quantity:2,purchased:false},{id:10,name:'Whole milk',quantity:1,purchased:true}];
+        if(method==='POST' && url.pathname.endsWith('/7/items'))return route.fulfill({headers,json:{id:15,purchased:false,...route.request().postDataJSON()}});
+if(url.pathname.endsWith('/7/items'))json=[{id:8,name:'Carrots',quantity:1,purchased:false},{id:9,name:'Sirloin steak',category:'beverages.tea',quantity:2,purchased:false},{id:10,name:'Whole milk',quantity:1,purchased:true}];
 if(url.pathname.endsWith('/everyday'))json={staples:[{id:7,name:'Eggs',quantity:1}],recent:[],use_first:[],restocked_list_ids:[]};
 if(url.pathname.endsWith('/recipes/search'))json=[{external_id:"42",title:"Chicken and rice",category:"Dinner",area:"Italian"}];
 if(url.pathname.endsWith('/templates'))json=[{slug:"weekend",name:"Weekend groceries",item_count:8,category:"meal",description:"Everything for a weekend breakfast."}];
@@ -66,14 +67,18 @@ const visit=async route=>page.goto('https://local.test/'+route);
 await visit('lists');
 await page.locator('.workspace-list-title').waitFor();
 await page.locator('.lm-item__name').first().waitFor();
-await shot('mobile');
+
 for(const width of [320,375,768,901,1024,1366]){
   await page.setViewportSize({width,height:812});await fits();
 }
-await shot('lists');
+
 await page.setViewportSize({width:375,height:812});
 await click('Switch or create a list');await fits();await click('Switch or create a list');
-await click('Quantity & details');await fits();await click('Quantity & details');
+await click('Quantity & details');await fits();
+await page.getByLabel('Item quantity').fill("3");await page.getByLabel("Note",{exact:true}).fill("ripe");
+const entry=page.getByLabel("Item name",{exact:true});
+await entry.fill('Bananas');await entry.press("Enter");await page.getByText('Bananas',{exact:true}).waitFor();
+await page.getByText("ripe",{exact:true}).waitFor();assert.equal(await entry.inputValue(),"");await fits();
 await page.getByLabel("Edit Carrots").click();await fits();await clickButton('Cancel');
 await click('Share');await page.getByRole("dialog").waitFor();await fits();await page.keyboard.press('Escape');
 await click('Switch or create a list');await click('Household');await page.locator('.trip-heading').getByText(/View only/).waitFor();assert.equal(await page.getByLabel("Item name").count(),0);
@@ -96,8 +101,9 @@ for (const route of ['account','everyday','recipes','templates','stores','help']
  await visit(route);await page.locator('main h1, main .lm-empty__title, main .alert').first().waitFor();
  if(route==='help'){await page.getByLabel('Search help').fill('password');await click('How do I change my password?')}
  if(route==='recipes'&&await page.getByLabel("Search recipes").count()){await page.getByLabel("Search recipes").fill('Chicken');await page.getByText('Chicken and rice').waitFor();}
+ if(route==='templates'){await page.setViewportSize({width:375,height:812});await page.waitForTimeout(300);await shot("templates");}
  if(route==='account'){await click('Security');await page.setViewportSize({width:375,height:812});await shot("account")}
- if(route==='everyday'){await click('Buy again');await click('Use soon');await click('My regulars');await page.setViewportSize({width:375,height:812});await shot('everyday')}
+ if(route==='everyday'){await click('Buy again');await click('Use soon');await click('My regulars');await page.setViewportSize({width:375,height:812});}
  for (const width of [320,375,768,1366]){
   await page.setViewportSize({width,height:812});await fits();
  }

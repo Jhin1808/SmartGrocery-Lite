@@ -1,3 +1,4 @@
+import Avatar from "./Avatar";
 import BrandMark from "../components/BrandMark";
 import { useEffect, useRef, useState } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
@@ -12,38 +13,6 @@ function Brand() {
       <BrandMark size={36} />
       <span>ToBuyLists</span>
     </NavLink>
-  );
-}
-
-function Avatar({ user, size = 32 }) {
-  const label = (user?.name || user?.email || "U").trim();
-  const initials = label
-    .split(/\s+/)
-    .map((p) => p[0])
-    .filter(Boolean)
-    .slice(0, 2)
-    .join("")
-    .toUpperCase() || "U";
-  const sizeClass = size <= 28 ? "lm-avatar--sm" : size >= 64 ? "lm-avatar--lg" : "lm-avatar--md";
-
-  if (user?.picture) {
-    return (
-      <span className={`lm-avatar ${sizeClass}`} style={{ width: size, height: size }}>
-        <img
-          src={user.picture}
-          alt=""
-          onError={(e) => { e.currentTarget.style.display = "none"; }}
-        />
-      </span>
-    );
-  }
-  return (
-    <span
-      className={`lm-avatar ${sizeClass}`}
-      style={{ width: size, height: size, background: "#d6eab9", color: "#143b30" }}
-    >
-      {initials}
-    </span>
   );
 }
 

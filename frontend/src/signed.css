@@ -274,3 +274,15 @@
   .discover-page .lm-recipes-search__mode-btn { font-size: 13px; padding: 6px; }
   .discover-page .lm-templates-search, .discover-page .lm-recipes-search__input { width: 100%; min-width: 0; }
 }
+
+.app-main--nav .profile-grid > div:first-child { background: var(--surface) !important; }
+.app-main--nav .profile-grid .lm-tabs { display: flex; gap: 6px; background: transparent; border: 0; }
+.app-main--nav .profile-grid .lm-tab { box-shadow: none; min-height: 44px; color: var(--text-secondary); }
+.app-main--nav .profile-grid .lm-tab.is-active { color: var(--text); background: var(--color-primary-soft); }
+:root:not([data-theme="dark"]) .app-main--nav { --color-primary: #175542; --color-primary-soft: #e9f3e8; --text-muted: #586960; }
+:root:not([data-theme="dark"]) .shop-nav .lm-nav__link.active { --color-primary: #175542; }
+@media (max-width: 767px) {
+  .app-main--nav .profile-grid > div:nth-child(-n+2) { padding: 10px 16px !important; }
+  .app-main--nav .profile-grid .lm-tab { flex: 1; }
+  .app-main--nav .lm-toast-host { bottom: calc(78px + env(safe-area-inset-bottom, 0px)); }
+}

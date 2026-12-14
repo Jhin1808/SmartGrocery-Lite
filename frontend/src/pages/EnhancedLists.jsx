@@ -665,15 +665,15 @@ export default function EnhancedLists({ requestedId, onNavigate }) {
   const onCreateList = async (e) => {
     e.preventDefault();
     const nm = newListName.trim();
-    if (!nm) return;
+    if (!nm || creating) return;
     try {
       setCreating(true);
       const created = await safeCreateList(nm);
       const createdList = created?.id
         ? { hidden: false, owner_id: me?.id, name: nm, ...created }
         : null;
-      setNewListName("");
       if (!createdList) throw new Error("Couldn't create list");
+      setNewListName("");
       setLists(prev => [createdList, ...prev.filter(list => list.id !== createdList.id)]);
       setListQuery("");
       if (createdList?.id) {
@@ -722,7 +722,7 @@ export default function EnhancedLists({ requestedId, onNavigate }) {
       setItemsByList((m) => ({ ...m, [selectedId]: [item, ...(m[selectedId] || [])] }));
       setDrafts(d => d[selectedId] === draft ? { ...d, [selectedId]: { ...EMPTY_DRAFT } } : d);
       resetFilters();
-      if (field?.isConnected) {
+      if (field?.isConnected && field.value.trim() === nm) {
         setShowDetails(false);
         field.focus();
       }
@@ -1025,6 +1025,7 @@ export default function EnhancedLists({ requestedId, onNavigate }) {
                 className="form-control"
                 placeholder="New list…"
                 aria-label="New list name"
+                disabled={creating}
                 value={newListName}
                 onChange={(e) => setNewListName(e.target.value)}
                 style={{ height: 40 }}
@@ -1151,7 +1152,7 @@ export default function EnhancedLists({ requestedId, onNavigate }) {
             </div>
           )}
           {!shoppingMode && !!selectedItems.length && !loading && !itemError && (
-            <div className="trip-counts">
+            <div className="trip-counts" aria-live="polite">
               <span><strong>{pendingItems(selectedId)}</strong> to buy</span>
               <progress aria-label="Groceries purchased" value={purchasedCount} max={selectedItems.length} />
               <span>{purchasedCount} bought</span>
@@ -1202,7 +1203,13 @@ export default function EnhancedLists({ requestedId, onNavigate }) {
                     <div className="trip-entry">
                       <ItemTypeahead
                         value={drafts[selectedId]?.name ?? ""}
-                        onChange={v => updateDraft(selectedId, { name: v })}
+                        onChange={v => {
+                          const draft = drafts[selectedId];
+                          const resetProduct = draft?.category || draft?.barcode || draft?.product_image_url;
+                          updateDraft(selectedId, resetProduct
+                            ? { ...EMPTY_DRAFT, name: v, quantity: draft.quantity, expiry: draft.expiry, description: draft.description }
+                            : { name: v });
+                        }}
                         onPick={applyProductToDraft}
                         placeholder="Add a grocery item"
                       />

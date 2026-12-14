@@ -1,23 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
+import Avatar from "../components/Avatar";
+import { useEffect, useState } from "react";
 import { useAuth } from "../pages/AuthContext";
 import { apiUpdateMe, apiChangePassword } from "../api";
-
-function sanitizeImageUrl(u) {
-  if (!u) return "";
-  const s = String(u).trim();
-  if (!s || s.startsWith("<")) return "";
-  if (s.startsWith("data:")) {
-    const head = s.slice(5, 40).toLowerCase();
-    const ok = ["image/png", "image/jpeg", "image/gif", "image/webp"].some((t) => head.startsWith(t));
-    return ok ? s : "";
-  }
-  try {
-    const url = new URL(s, window.location.origin);
-    const proto = url.protocol.replace(":", "");
-    if (["http", "https", "blob"].includes(proto)) return url.href;
-  } catch {}
-  return "";
-}
 
 function Toast({ toast, onClose }) {
   useEffect(() => {
@@ -33,35 +17,9 @@ function Toast({ toast, onClose }) {
           <i className={`bi ${toast.variant === "success" ? "bi-check-lg" : "bi-exclamation-lg"}`} />
         </span>
         <div className="lm-toast__body">{toast.msg}</div>
-        <button type="button" className="lm-toast__close" onClick={onClose}><i className="bi bi-x" /></button>
+        <button type="button" className="lm-toast__close" aria-label="Dismiss" onClick={onClose}><i className="bi bi-x" /></button>
       </div>
     </div>
-  );
-}
-
-function Avatar({ user, url, size = 80 }) {
-  const label = (user?.name || user?.email || "U").trim();
-  const initials = label.split(/\s+/).map((p) => p[0]).filter(Boolean).slice(0, 2).join("").toUpperCase() || "U";
-  const palette = [
-    "linear-gradient(135deg, #14b8a6, #0f766e)",
-    "linear-gradient(135deg, #f59e0b, #d97706)",
-    "linear-gradient(135deg, #8b5cf6, #6d28d9)",
-    "linear-gradient(135deg, #f43f5e, #be123c)",
-    "linear-gradient(135deg, #0ea5e9, #0369a1)",
-  ];
-  const idx = (label.charCodeAt(0) || 0) % palette.length;
-
-  if (url) {
-    return (
-      <span className="lm-avatar lm-avatar--lg" style={{ width: size, height: size, background: palette[idx] }}>
-        <img src={url} alt="" onError={(e) => { e.currentTarget.style.display = "none"; }} />
-      </span>
-    );
-  }
-  return (
-    <span className="lm-avatar lm-avatar--lg" style={{ width: size, height: size, background: palette[idx] }}>
-      {initials}
-    </span>
   );
 }
 
@@ -77,7 +35,6 @@ export default function Account() {
     setName(user?.name || "");
   }, [user]);
 
-  const savedAvatarSrc = useMemo(() => sanitizeImageUrl(user?.picture), [user?.picture]);
 
   const dirtyProfile = name !== (user?.name || "");
 
@@ -132,7 +89,7 @@ export default function Account() {
 
       <div className="lm-card profile-grid anim-fade" style={{ overflow: "hidden" }}>
         <div style={{ padding: "20px 24px", display: "flex", alignItems: "center", gap: 16, borderBottom: "1px solid var(--border)", background: "var(--surface-hover)" }}>
-          <Avatar user={user} url={savedAvatarSrc} />
+          <Avatar user={user} size={54} />
           <div style={{ minWidth: 0, flex: 1 }}>
             <div style={{ fontSize: 18, fontWeight: 700 }} className="truncate">{user?.name || "Welcome"}</div>
             <div style={{ fontSize: 13, color: "var(--text-muted)" }} className="truncate">{user?.email}</div>
