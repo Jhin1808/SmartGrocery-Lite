@@ -47,7 +47,7 @@ let state = null;
 const subscribers = new Set();
 
 function buildInitialState() {
-  return { lists: SAMPLE_LISTS.map(list => ({ ...list })), itemsByList: { 1: [] }, shares: [] };
+  return { lists: SAMPLE_LISTS.map(list => ({ ...list })), itemsByList: { 1: ["Sirloin steak","Avocados","Sourdough bread","Whole milk","Carrots","Brown rice","Greek yogurt"].map((name,i)=>({id:i+1,list_id:1,name,quantity:i===1?3:1,purchased:i>=5})) }, shares: [] };
 }
 
 function restore() {

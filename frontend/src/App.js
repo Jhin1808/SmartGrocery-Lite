@@ -65,13 +65,14 @@ function AppShell() {
         {user && !demoMode && <NavBar />}
       </Suspense>
       <main id="main" tabIndex={-1} className={"app-main" + (user ? " app-main--nav" : "")}>
+        <div style={{background:"#f4eec6",color:"#173f32",textAlign:"center",padding:6,fontSize:14}}>Sample preview · Lists saved in this browser only</div>
         <Suspense fallback={null}>
           <Routes>
             <Route path="/" element={<Navigate to={user ? "/lists" : "/login"} replace />} />
 
             <Route path="/login" element={<PublicOnly><AuthTabs /></PublicOnly>} />
-            <Route path="/oauth/callback" element={<OAuthCallback />} />
-            <Route path="/reset" element={<ResetPassword />} />
+            
+            
             <Route path="/terms" element={<Terms />} />
 
             <Route path="/lists" element={<RequireAuth><Lists /></RequireAuth>} />

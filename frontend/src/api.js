@@ -1,111 +1,51 @@
-// src/api.js
-const PRODUCTION_API_BASE = "https://api.tobuylists.com";
-const LEGACY_API_BASE = "https://api.smartgrocery.online";
-const configuredBase = (process.env.REACT_APP_API_BASE || "").trim().replace(/\/+$/, "");
-const API_BASE =
-  configuredBase === LEGACY_API_BASE
-    ? PRODUCTION_API_BASE
-    : configuredBase || (process.env.NODE_ENV === "production" ? PRODUCTION_API_BASE : "");
-export { API_BASE };
+import * as demo from "./demo";
+export const API_BASE = "";
+export const AUTH_FALLBACK_STORAGE_KEY = "sample";
+export const TOKEN_FRAGMENT_PARAM = "unused";
+export const AUTH_HEADER_FALLBACK_ENABLED = false;
+export const googleLoginUrl = () => "/lists";
+export async function apiLogin() { throw new Error("Preview only"); }
 
-export const AUTH_FALLBACK_STORAGE_KEY =
-  process.env.REACT_APP_AUTH_FALLBACK_STORAGE_KEY || "token";
-export const TOKEN_FRAGMENT_PARAM =
-  process.env.REACT_APP_TOKEN_FRAGMENT_PARAM || "access_token";
-export const AUTH_HEADER_FALLBACK_ENABLED = ["1", "true", "yes", "on"].includes(
-  (process.env.REACT_APP_AUTH_HEADER_FALLBACK_ENABLED || "").toLowerCase()
-);
-
-function joinUrl(base, path) {
-  const p = path.startsWith("/") ? path : `/${path}`;
-  return `${base}${p}`;
-}
-
-async function request(path, { method = "GET", headers = {}, body } = {}) {
-  const url = joinUrl(API_BASE, path);
-
-  const h = { ...headers };
-  // Bearer fallback is opt-in; default auth is the HttpOnly cookie.
-  if (AUTH_HEADER_FALLBACK_ENABLED) {
-    try {
-      const tok = localStorage.getItem(AUTH_FALLBACK_STORAGE_KEY);
-      if (tok && !h["Authorization"]) h["Authorization"] = `Bearer ${tok}`;
-    } catch {}
+const staples = ["Milk", "Bananas", "Eggs", "Rice"].map((name,i)=>({id:i+1,name,quantity:1}));
+const template = {slug:"breakfast",name:"Weekend breakfast",category:"meal",item_count:4,items:staples};
+const recipe = {external_id:"1",title:"Banana pancakes",category:"Breakfast",ingredients:["Bananas","Eggs","Flour","Milk"].map(name=>({name,measure:""}))};
+async function request(path, {method="GET",body={}}={}) {
+  const [area, key, action, target] = path.split("?")[0].slice(1).split("/");
+  const id = Number(key);
+  const blocked = () => { throw new Error("Unavailable in the sample preview."); };
+  if(area==="me") return method==="GET" ? demo.demoGetUser() : blocked();
+  if(area==="lists") {
+    if(!key) return method==="POST" ? demo.demoCreateList(body.name) : demo.demoGetLists(path.includes("include_hidden"));
+    if(key==="items") return method==="PATCH" ? demo.demoUpdateItem(+action, body) : demo.demoDeleteItem(+action);
+    if(action==="items") return method==="POST" ? demo.demoAddItem(id,body) : demo.demoGetItems(id);
+    if(action==="share" && method==="GET") return [];
+    if(action) return blocked();
+    if(method==="PATCH") return demo.demoRenameList(id,body.name);
+    if(method==="DELETE") return demo.demoDeleteList(id);
   }
-  let payload = body;
-  if (payload && !(payload instanceof FormData) && !h["Content-Type"]) {
-    h["Content-Type"] = "application/json";
-    payload = JSON.stringify(payload);
-  }
-
-  const res = await fetch(url, {
-    method,
-    headers: h,
-    body: payload,
-    credentials: "include",
-    cache: "no-store",
-  });
-
-  const ct = res.headers.get("content-type") || "";
-
-  if (res.status === 204) return null;
-
-  if (!res.ok) {
-    let message = `HTTP ${res.status}`;
-    if (ct.includes("application/json")) {
-      const data = await res.json().catch(() => ({}));
-      if (data?.detail) {
-        if (Array.isArray(data.detail)) {
-          message = data.detail
-            .map((d) => d.msg || d.detail || JSON.stringify(d))
-            .join("\n");
-        } else if (typeof data.detail === "string") {
-          message = data.detail;
-        } else {
-          message = JSON.stringify(data.detail);
-        }
-      } else if (data?.message) {
-        message = data.message;
-      } else if (Object.keys(data).length) {
-        message = JSON.stringify(data);
-      }
-    } else {
-      const text = await res.text().catch(() => "");
-      if (text) message = text;
+  if(area==="everyday"){
+    if(!key) return {staples:[...staples],recent:demo.demoGetLists().flatMap(l=>demo.demoGetItems(l.id)).filter(i=>i.purchased),use_first:[],restocked_list_ids:[]};
+    if(key==="add") {demo.demoAddItem(body.list_id,body);return {result:"added"};}
+    if(key==="restock") {
+      const missing=staples.filter(s=>!demo.demoGetItems(body.list_id).some(i=>i.name===s.name&&!i.purchased));
+      missing.forEach(s=>demo.demoAddItem(body.list_id,s));
+      return {added:missing.length,restored:0};
     }
-    const err = new Error(message);
-    err.status = res.status;
-    throw err;
+    if(method==="DELETE") return staples.splice(staples.findIndex(s=>s.id===+action),1);
+    const item={...body,id:Date.now()};staples.push(item);return item;
   }
-
-  if (!ct.includes("application/json")) {
-    throw new Error("The API returned an unexpected response. Please try again later.");
+  if(area==="recipes" && action==="to-list" || area==="templates" && action==="clone"){
+    const list=Number(target||body.list_id)||demo.demoCreateList(body.list_name||template.name).id;
+    const items=target?recipe.ingredients:template.items;
+    items.forEach(item=>demo.demoAddItem(list,item));
+    return {added:items.length,skipped:[],list_id:list};
   }
-  return res.json();
+  if(area==="templates") return key==="categories"?["meal"]:key?template:[template];
+  if(area==="recipes") return key==="search"?[recipe]:recipe;
+  if(area==="catalog") return [];
+  if(area==="auth" && key==="kroger") return {configured:false};
+  return blocked();
 }
-
-// ---- Auth ----
-export async function apiLogin(email, password) {
-  const body = new URLSearchParams({ username: email, password });
-  const res = await fetch(joinUrl(API_BASE, "/auth/token"), {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: body.toString(),
-    credentials: "include",
-  });
-  if (!res.ok) {
-    const j = await res.json().catch(() => ({}));
-    throw new Error(j.detail || res.statusText);
-  }
-  // Cookie set by backend; also optionally return token JSON
-  const ct = res.headers.get("content-type") || "";
-  if (ct.includes("application/json")) {
-    const data = await res.json().catch(() => null);
-    return data;
-  }
-  throw new Error("The sign-in service returned an unexpected response. Please try again later.");
-}
-
 export const apiLogout = () => request("/auth/logout", { method: "POST" });
 export const apiRegister = ({ email, password }) =>
   request("/auth/register", { method: "POST", body: { email, password } });
@@ -218,7 +158,7 @@ export const apiGetShareLink = (listId) =>
   request(`/lists/${listId}/share-link`);
 
 // Optional helper for Google login button in the SPA:
-export const googleLoginUrl = () => joinUrl(API_BASE, "/auth/google/login");
+
 
 // ---- Feature flags (catalog / stores / recipes) ----
 export const FEATURE_CATALOG = ["1", "true", "yes", "on"].includes(

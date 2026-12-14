@@ -863,6 +863,7 @@ export default function EnhancedLists({ requestedId, onNavigate }) {
   };
 
   const openShare = async (listId) => {
+    if (listId) return pushToast({ message: "Sharing is disabled for sample lists." });
     const id = listId || selectedId;
     if (!id) return;
     const requestId = ++shareRequest.current;

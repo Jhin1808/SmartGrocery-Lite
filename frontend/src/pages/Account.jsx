@@ -112,7 +112,7 @@ export default function Account() {
               role="tab"
               aria-selected={activeTab === "security"}
               className={"lm-tab" + (activeTab === "security" ? " is-active" : "")}
-              onClick={() => setActiveTab("security")}
+              disabled title="Unavailable in sample preview"
             >
               <i className="bi bi-shield-lock" style={{ marginRight: 6 }} /> Security
             </button>

@@ -1,0 +1,39 @@
+const chromium = require('@sparticuz/chromium');
+const {chromium:launcher} = require('playwright-core');
+const fs = require('fs');
+const assert = require('node:assert');
+(async()=>{
+  const path=require("path");
+  const bin=path.join(path.dirname(require.resolve('@sparticuz/chromium')),'../bin/al2023.tar.br');
+  const libs=fs.mkdtempSync('/tmp/browser-libs-');
+  const tar=require('node:zlib').brotliDecompressSync(fs.readFileSync(bin));
+  require('child_process').execFileSync('tar',['-xf','-','-C',libs],{input:tar});
+  const folder=path.dirname(fs.readdirSync(libs,{recursive:true}).find(name=>name.endsWith('libnss3.so')));
+  process.env.LD_LIBRARY_PATH=path.join(libs,folder)+':'+(process.env.LD_LIBRARY_PATH||'');
+  const browser=await launcher.launch({args:chromium.args,executablePath:await chromium.executablePath(),headless:true});
+  try {
+    const page=await browser.newPage({deviceScaleFactor:0.55});
+    page.setDefaultTimeout(15000);
+    page.on('console', msg=>{ console.log(msg.text().slice(0,100))});
+    page.on('pageerror', e=>console.log('PAGE ERROR',e.message.slice(0,160)));
+
+    const external=[];
+    await page.route("**/*",route=>{
+      const url=new URL(route.request().url());
+      if(url.hostname!=="local.test"){external.push(url.hostname);return route.abort()}
+      const file="build"+url.pathname;
+      return route.fulfill({path:fs.existsSync(file)&&fs.statSync(file).isFile()?file:"build/index.html"});
+    });
+    await page.goto("https://local.test/lists");
+    await page.getByText("Sirloin steak",{exact:true}).waitFor();
+    const input=page.getByLabel("Item name",{exact:true});
+    await input.fill("Test grocery");await input.press("Enter");
+    await page.getByText("Test grocery",{exact:true}).waitFor();
+    await page.reload();await page.getByText("Test grocery",{exact:true}).waitFor();
+    await page.getByText("Shop mode",{exact:true}).click();
+    await page.getByText("Sirloin steak",{exact:true}).click();
+    await page.goto("https://local.test/everyday");await page.getByText("My regulars",{exact:true}).waitFor();
+    assert(!external.some(host=>host.includes("tobuylists")));
+    console.log("Sample preview checks passed");
+  } finally {await browser.close()}
+})().catch(e=>{console.error(e);process.exit(1)});
