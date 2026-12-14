@@ -170,12 +170,15 @@ export function demoDeleteItem(itemId) {
   return false;
 }
 
-export function demoCreateList(name) {
+export function demoCreateList(name, groceries = []) {
   const s = ensure();
   const id = Math.max(0, ...s.lists.map((l) => l.id)) + 1;
   const list = { id, name, hidden: false, shared: false, role: "owner", owner_id: 1 };
   s.lists = [list, ...s.lists];
-  s.itemsByList[id] = [];
+  const firstId = uid();
+  s.itemsByList[id] = groceries.map(({ name, quantity, category }, index) => ({
+    id: firstId + index, list_id: id, name, quantity, category, expiry: null, purchased: false,
+  }));
   emit();
   return clone(list);
 }

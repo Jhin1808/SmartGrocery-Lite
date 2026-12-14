@@ -1,3 +1,4 @@
+import RepeatTrip from "../components/RepeatTrip";
 import { useEffect, useMemo, useState, useCallback } from "react";
 import { useParams, useLocation, Link, useNavigate } from "react-router-dom";
 import { useAuth } from "./AuthContext";
@@ -365,6 +366,9 @@ export default function ListDetail() {
         </div>
 
         <div className="lm-card__body workspace-content-body">
+          {!shoppingMode && listMeta && isOwner && items.length > 0 && (
+            <div><RepeatTrip key={id} name={listName} items={items} disabled={loading || pending.length > 0} /></div>
+          )}
           {saveError && <div role="alert" className="alert alert-danger">{saveError}</div>}
           {shoppingMode && items.length > 0 && (
             <div style={{ padding: 16, background: "var(--color-primary-soft)", borderRadius: "var(--radius-md)", border: "1px solid color-mix(in srgb, var(--color-primary) 20%, transparent)" }}>
