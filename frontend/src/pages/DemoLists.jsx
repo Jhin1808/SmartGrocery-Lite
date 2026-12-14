@@ -66,24 +66,15 @@ export default function DemoLists() {
         <button type="button" className="simple-demo-link" onClick={leaveDemo}>Exit guest list</button>
       </header>
       <main className="simple-demo-main">
-        <h1>A little list goes a long way.</h1>
-        <p className="simple-demo-intro">Type an item or paste a list from Notes. Tap groceries to cross them off.</p>
         <p className="simple-demo-note">{guestSaved()
           ? "Saved in this browser. Anyone using this browser can open your guest lists."
           : "Storage unavailable. Your changes may disappear after a refresh."}</p>
 
-        <form className="simple-demo-create" onSubmit={createList}>
-          <label htmlFor="demo-list-name">Create a grocery list</label>
-          <div className="simple-demo-input-row">
-            <input id="demo-list-name" value={listName} onChange={(event) => setListName(event.target.value)}
-              placeholder="e.g. Saturday groceries" maxLength={100} required />
-            <button type="submit" disabled={!listName.trim()}>Create list</button>
-          </div>
-        </form>
+
 
         <section className="simple-demo-paper" aria-label="Your grocery list">
           <div className="simple-demo-list-heading">
-            <h2>{selectedList?.name || "Your first list"}</h2>
+            <h1>{selectedList?.name || "Your first list"}</h1>
             {lists.length > 1 && (
               <div className="simple-demo-picker">
                 <label htmlFor="demo-list-picker">Switch list</label>
@@ -98,7 +89,7 @@ export default function DemoLists() {
             <>
               <form onSubmit={addItem} className="simple-demo-add">
                 <label htmlFor="demo-item-name">Add a grocery</label>
-                <div className="simple-demo-input-row">
+                <div className="simple-demo-input-row join">
                   <input id="demo-item-name" ref={itemInput} value={itemName} onChange={(event) => setItemName(event.target.value)}
                     placeholder="e.g. Apples" maxLength={100} required />
                   <button type="submit" disabled={!itemName.trim()}>Add item</button>
@@ -154,10 +145,18 @@ export default function DemoLists() {
                 </ul>
                   </Fragment>
                 ))
-              ) : <p className="simple-demo-empty">Your list is ready. Add the first thing you need above.</p>}
+              ) : <p className="simple-demo-empty">Add the first thing you need, or paste a list from Notes.</p>}
             </>
-          ) : <p className="simple-demo-empty">Give your list a name above to get started.</p>}
+          ) : <p className="simple-demo-empty">Give your list a name below to get started.</p>}
         </section>
+        <form className="simple-demo-create" onSubmit={createList}>
+          <label htmlFor="demo-list-name">Create a grocery list</label>
+          <div className="simple-demo-input-row join">
+            <input id="demo-list-name" value={listName} onChange={(event) => setListName(event.target.value)}
+              placeholder="e.g. Saturday groceries" maxLength={100} required />
+            <button type="submit" disabled={!listName.trim()}>Create list</button>
+          </div>
+        </form>
         <button type="button" className="simple-demo-link" onClick={() => {
           if (!window.confirm("Delete all guest lists from this browser?")) return;
           try {

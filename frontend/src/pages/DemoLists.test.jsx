@@ -36,7 +36,7 @@ test("does not create blank lists or items, and exits without a backend call", a
   expect(screen.getByRole("button", { name: "Create list" })).toBeDisabled();
   expect(screen.getByRole("button", { name: "Add item" })).toBeDisabled();
   fireEvent.click(screen.getByRole("button", { name: "Exit guest list" }));
-  expect(await screen.findByRole("heading", { name: /A little list/ })).toBeInTheDocument();
+  expect(await screen.findByRole("heading", { level: 1, name: "Weekly groceries" })).toBeInTheDocument();
   expect(mockLogout).toHaveBeenCalledTimes(1);
   expect(mockNavigate).toHaveBeenCalledWith("/login", { replace: true });
 });

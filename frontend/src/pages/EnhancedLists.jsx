@@ -1109,9 +1109,6 @@ export default function EnhancedLists() {
         <section className="lm-card workspace-content anim-fade" key={selectedId || "none"}>
           <div className="lm-card__header workspace-content-header">
             <div style={{ display: "flex", alignItems: "center", gap: 12, minWidth: 0, flex: 1 }}>
-              <span style={{ width: 36, height: 36, display: "grid", placeItems: "center", borderRadius: 10, background: "var(--color-primary-soft)", color: "var(--color-primary)" }}>
-                <i className="bi bi-basket3-fill" />
-              </span>
               <div style={{ minWidth: 0 }}>
                 <h2 className="workspace-list-title">{selectedName}</h2>
                 <div style={{ fontSize: 12.5, color: "var(--text-muted)", marginTop: 2 }}>
@@ -1127,11 +1124,6 @@ export default function EnhancedLists() {
             </div>
 
             <div className="workspace-list-actions">
-              {selectedId && (
-                <span className="lm-badge lm-badge--brand">
-                  {pendingItems(selectedId)} / {totalItems(selectedId)} to buy
-                </span>
-              )}
 
               <button
                 type="button"
@@ -1170,6 +1162,7 @@ export default function EnhancedLists() {
 
           {selectedId && !loading && (
             <div className="workspace-summary" aria-label="List summary">
+              {totalItems(selectedId) > 0 && <progress aria-label="Groceries purchased" value={purchasedCount} max={totalItems(selectedId)} />}
               <span><i className="bi bi-basket2" aria-hidden="true" /><strong>{pendingItems(selectedId)}</strong> to buy</span>
               <span><i className="bi bi-check2-circle" aria-hidden="true" /><strong>{purchasedCount}</strong> purchased</span>
               {expiringSoonCount > 0 && <span className="workspace-expiring"><i className="bi bi-clock" aria-hidden="true" />{expiringSoonCount} expiring soon</span>}

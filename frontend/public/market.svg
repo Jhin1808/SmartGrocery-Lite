@@ -1,0 +1,18 @@
+<svg viewBox="0 0 520 240" xmlns="http://www.w3.org/2000/svg">
+<defs>
+ <pattern id="cloth" width="42" height="42" patternUnits="userSpaceOnUse"><path fill="#e79c62" opacity=".42" d="M0 0h21v42H0z"/><path fill="#e79c62" opacity=".42" d="M0 0h42v21H0z"/></pattern>
+</defs>
+<path fill="url(#cloth)" d="M0 177h520v63H0z"/>
+<ellipse cx="270" cy="193" rx="206" ry="15" fill="#a65527" opacity=".24"/>
+<g transform="rotate(-26 234 125)">
+ <rect x="61" y="77" width="332" height="89" rx="51" fill="#cd6928"/>
+ <rect x="64" y="73" width="326" height="77" rx="45" fill="#f2a739"/>
+ <path fill="#ffdf98" d="M132 78q-13 36 19 57-6-34-19-57m62 0q-13 36 19 57-6-34-19-57m62 0q-13 36 19 57-6-34-19-57m62 0q-13 36 19 57-6-34-19-57"/>
+</g>
+<path fill="#08624b" d="M293 183Q261 87 310 85q29-7 20 48Q341 9 391 26q31 11-27 101Q453 17 478 57q19 31-67 67 85-19 76 18-11 56-194 41"/>
+<path stroke="#abc64e" stroke-width="4" fill="none" d="M291 187Q366 146 448 77m-113 79 41-101m-30 99 107-5"/>
+<path fill="#8ab445" d="M220 172q13-89 61-79 26 6 19 36 50-23 59 8 11 54-136 60"/>
+<g fill="#e74723"><path d="M75 108c42-29 107-8 99 44-8 66-135 65-133-2q1-33 34-42"/><path d="M173 137c25-27 94-17 99 24 6 56-99 65-112 21q-7-27 13-45"/></g>
+<path fill="#114d3b" d="m92 111-29-6 20 13-11 13 24-10 23 10-12-15 29-9-35 1-14-29-9 4zm111 25-26-5 22 13-5 11 19-11 27 3-18-11 19-9-26 4-13-19-7 4z"/>
+<path stroke="#ffad72" stroke-linecap="round" stroke-width="7" fill="none" d="M61 142q-4 6-3 14m125 2-2 6"/>
+</svg>
