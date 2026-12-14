@@ -62,12 +62,19 @@ const shot=async tag=>{const data=(await page.screenshot({type:'jpeg',quality:38
 for(const width of [320,375,768,1024,1440,375]){
  await page.setViewportSize({width,height:812});await fits();if(width===1024)await shot("desktop");
 }
-await click('Open guest list');
+const ink=()=>page.locator('.market-guest em').evaluate(el=>getComputedStyle(el,'::after').animationName);
+assert.equal(await ink(),'market-ink');
+await page.emulateMedia({reducedMotion:'reduce'});assert.equal(await ink(),'none');
+await click('Create account'); await page.locator('#reg-email').waitFor();await fits();
+await page.locator('.lm-tab').first().click();await page.locator('#login-email').waitFor();
+await page.emulateMedia({reducedMotion:'no-preference'});
+await shot('phone');await click('Open guest list');
 const input=page.locator('#demo-item-name');
 await input.fill('Kale');
-await input.press('Enter');await shot('guest');
+await input.press('Enter');
 await page.getByText('Kale',{exact:true}).click();
-await click('Hide bought');
+assert.equal(await page.locator('.trip-meter progress').evaluate(el=>el.value),1);
+await shot('guest');await click('Hide bought');
 assert.equal(await page.getByText('Kale',{exact:true}).count(),0);
 await fits();
 await click('Reuse list');await fits();await click('Create copy');

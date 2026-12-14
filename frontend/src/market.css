@@ -82,3 +82,123 @@
   .simple-demo .simple-demo-header { padding: 16px; gap: 8px; }
   .simple-demo .simple-demo-brand { font-size: 16px; }
 }
+
+/* Market lettering and account navigation */
+.market-guest em {
+  position: relative;
+  display: inline-block;
+  font-weight: inherit;
+  color: #087260;
+}
+.market-guest em::after {
+  content: "";
+  position: absolute;
+  inset: auto 1% -.08em 0;
+  height: .13em;
+  border-top: .05em solid #e47331;
+  border-radius: 50%;
+  transform: rotate(-3deg);
+  transform-origin: left;
+}
+.market-guest .btn { border-radius: 12px; font-weight: 700; }
+.market-entry .auth-panel .lm-tabs { position: relative; }
+.market-entry .auth-panel .lm-tabs::after {
+  content: "";
+  position: absolute;
+  bottom: -1px;
+  width: 50%;
+  left: 0;
+  height: 3px;
+  background: var(--color-primary);
+  border-radius: 3px;
+}
+.market-entry .auth-panel .lm-tabs:has(:last-child.is-active)::after { transform: translateX(100%); }
+.market-entry .auth-panel .lm-tab.is-active { border-color: transparent; color: var(--color-primary); }
+@supports not selector(:has(*)) {
+  .market-entry .auth-panel .lm-tabs::after { display: none; }
+  .market-entry .auth-panel .lm-tab.is-active { border-color: currentColor; }
+}
+.market-entry .auth-panel .form-control:focus {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px var(--color-primary-soft);
+}
+.market-entry .auth-panel .btn-social { background: var(--surface); border: 1px solid var(--border); }
+.market-entry .auth-panel .btn-primary:enabled { background: #086754; color: white; }
+.market-entry .auth-panel .btn-primary:enabled:hover { background: #064d40; }
+@media (min-width: 841px) {
+  .market-start { gap: clamp(16px, 3vh, 36px); padding-top: clamp(26px, 5vh, 64px); }
+  .market-art { width: min(100%, 55vh); }
+  .market-guest h2 { font-size: clamp(50px, min(6.6vw, 10vh), 102px); margin-bottom: 32px; }
+}
+@media (max-width: 840px) {
+  .market-entry .auth-panel { padding-top: 12px; }
+  .market-entry .auth-account-actions { margin-bottom: 18px; }
+  .market-guest h2 { margin-bottom: 18px; }
+}
+
+/* Keep controls stable as a shopping trip progresses. */
+.trip-meter { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; margin: 22px 0 12px; }
+.trip-meter .simple-demo-count { margin: 0; font-variant-numeric: tabular-nums; }
+.trip-meter progress { flex: 1; min-width: 86px; width: 0; }
+.trip-meter progress, .workspace-summary progress {
+  appearance: none;
+  background: var(--border);
+  color: var(--color-primary);
+  height: 7px;
+  border: 0;
+  border-radius: 8px;
+  overflow: hidden;
+}
+.trip-meter progress { background: #dbe2d6; color: #067463; }
+:is(.trip-meter, .workspace-summary) progress::-webkit-progress-bar { background: transparent; }
+:is(.trip-meter, .workspace-summary) progress::-webkit-progress-value { background: currentColor; border-radius: 8px; }
+:is(.trip-meter, .workspace-summary) progress::-moz-progress-bar { background: currentColor; }
+.simple-demo .shopping-tools { gap: 6px; }
+.simple-demo .shopping-tools > button {
+  border: 1px solid #cbd6c9;
+  background: #fffef8;
+  padding: 8px 12px;
+  text-decoration: none;
+  border-radius: 10px;
+  color: var(--pine);
+  font-size: 14px;
+}
+.simple-demo .shopping-tools > button[aria-pressed="true"] { background: #d8ecdf; }
+.simple-demo .shopping-tools > button[aria-pressed="true"]:hover { color: var(--pine); }
+.simple-demo .simple-demo-items { margin-top: 6px; }
+.simple-demo .simple-demo-items li { gap: 6px; }
+.simple-demo .simple-demo-items .simple-demo-check {
+  flex-basis: 24px; width: 24px; height: 24px;
+  border: 2px solid #778e80;
+}
+.simple-demo .simple-demo-check:not(:checked)::after { background: transparent; }
+.simple-demo .simple-demo-items .simple-demo-check:checked { background: #067463; border-color: #067463; }
+.simple-demo .simple-demo-check:checked::after { width: 11px; height: 6px; }
+.simple-demo .simple-demo-items .simple-demo-remove {
+  width: 44px; min-height: 44px; padding: 0; color: #70635b; font-size: 17px;
+}
+.simple-demo .simple-demo-items .simple-demo-remove:hover { color: #993c27; }
+.simple-demo .simple-demo-items .is-bought { background: #ebf1e8; }
+.simple-demo .simple-demo-items .simple-demo-item-toggle { padding-left: 6px; }
+.simple-demo .simple-demo-item-state { font-weight: 600; }
+.grocery-workspace .workspace-shop-grid .lm-shop-card { border-left: 3px solid var(--color-primary); }
+.grocery-workspace .workspace-list-select { min-height: 48px; }
+.grocery-workspace .workspace-summary { font-variant-numeric: tabular-nums; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .market-guest h2, .market-entry .auth-panel form { animation: market-rise 290ms ease-out both; }
+  .market-guest em::after { animation: market-ink .36s .22s ease-out both; }
+  .market-entry .lm-tabs::after, .market-guest .btn i { transition: transform .22s ease-out; }
+  .market-guest .btn:hover i, .market-guest .btn:focus-visible i { transform: translateX(4px); }
+  :is(.trip-meter, .workspace-summary) progress::-webkit-progress-value { transition: width .28s ease-out; }
+  .simple-demo .simple-demo-check:checked, .grocery-workspace .lm-item__check.is-checked {
+    animation: market-check .24s ease-out;
+  }
+  .simple-demo .simple-demo-items li, .grocery-workspace .lm-item { transition: background-color .18s; }
+  .simple-demo button, .grocery-workspace .lm-shop-card { transition: background-color .16s, transform .16s; }
+  .simple-demo button:enabled:active, .grocery-workspace .lm-shop-card[role="button"]:active { transform: scale(.98); }
+  .shopping-tools dialog[open] { animation: market-rise .18s ease-out; }
+}
+@keyframes market-rise { from { opacity: 0; transform: translateY(7px); } to { opacity: 1; transform: none; } }
+@keyframes market-check { 35% { transform: scale(.85); } 72% { transform: scale(1.12); } }
+@keyframes market-ink { from { transform: rotate(-3deg) scaleX(0); } }
