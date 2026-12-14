@@ -99,9 +99,12 @@ export default function DemoLists() {
                 demoAddItem(selectedId, row);
                 setItems(demoGetItems(selectedId));
               }} onDone={() => setGrouped(true)} />
+              <div className="trip-meter">
               <p className="simple-demo-count">
                 {items.length && boughtCount === items.length ? "All done!" : (items.length - boughtCount) + " to buy"} · {boughtCount} bought
               </p>
+              {items.length > 0 && <progress aria-label="Groceries purchased" value={boughtCount} max={items.length} />}
+              </div>
               <div className="shopping-tools">
               {items.length > 0 && <RepeatTrip key={selectedId} name={selectedList.name} items={items}
                 onGuestCopy={name => {
@@ -136,11 +139,11 @@ export default function DemoLists() {
                       <span className="simple-demo-item-name">{item.name}{item.quantity > 1 && " x" + item.quantity}</span>
                       <span className="simple-demo-item-state">{item.purchased ? "Bought" : ""}</span>
                     </label>
-                    <button type="button" className="simple-demo-remove" aria-label={`Remove ${item.name}`} onClick={() => {
+                    <button type="button" className="simple-demo-remove" title="Remove item" aria-label={`Remove ${item.name}`} onClick={() => {
                       demoDeleteItem(item.id); setItems(demoGetItems(selectedId)); setNotice(`Removed ${item.name}.`);
                       if (visibleItems.length === 1) itemInput.current?.focus();
 
-                    }}>Remove</button>
+                    }}><i className="bi bi-trash3" aria-hidden="true" /></button>
                   </li>)}
                 </ul>
                   </Fragment>

@@ -224,7 +224,7 @@ export default function EnhancedAuthTabs() {
       <section className="market-start">
         <div className="market-brand"><BrandMark size={36} />ToBuyLists</div>
         <section className="market-guest" aria-labelledby="auth-demo-title">
-          <h2 id="auth-demo-title">What do we<br />need today?</h2>
+          <h2 id="auth-demo-title">What do we<br />need <em>today?</em></h2>
           <p id="auth-demo-description">Paste a list or type your groceries. No sign-in or account needed.</p>
           <button type="button" className="btn btn-primary" onClick={tryDemo}
             disabled={demoLoading || loginLoading || registerLoading}
