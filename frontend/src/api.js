@@ -34,7 +34,7 @@ async function request(path, {method="GET",body={}}={}) {
     if(method==="DELETE") return staples.splice(staples.findIndex(s=>s.id===+action),1);
     const item={...body,id:Date.now()};staples.push(item);return item;
   }
-  if(area==="recipes" && action==="to-list" || area==="templates" && action==="clone"){
+  if((area==="recipes" && action==="to-list") || (area==="templates" && action==="clone")){
     const list=Number(target||body.list_id)||demo.demoCreateList(body.list_name||template.name).id;
     const items=target?recipe.ingredients:template.items;
     items.forEach(item=>demo.demoAddItem(list,item));

@@ -12,9 +12,9 @@ const ListDetail = React.lazy(() => import("./pages/ListDetail"));
 const Everyday = React.lazy(() => import("./pages/Everyday"));
 const Account = React.lazy(() => import("./pages/Account"));
 const Help = React.lazy(() => import("./pages/Help"));
-const OAuthCallback = React.lazy(() => import("./pages/OAuthCallback"));
+
 const Terms = React.lazy(() => import("./pages/Terms"));
-const ResetPassword = React.lazy(() => import("./pages/ResetPassword"));
+
 const Stores = React.lazy(() => import("./pages/Stores"));
 const Recipes = React.lazy(() => import("./pages/Recipes"));
 const Templates = React.lazy(() => import("./pages/Templates"));
