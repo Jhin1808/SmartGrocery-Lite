@@ -34,7 +34,7 @@ _LEAF_HINTS: list[tuple[set[str], str]] = [
     ({"pepper"},                     "condiments.spice"),
     ({"sauce", "ketchup", "mustard", "mayo", "mayonnaise"}, "condiments.sauce"),
     ({"vinegar"},                    "condiments.vinegar"),
-    ({"beef", "steak", "ground beef", "brisket", "roast beef"}, "meat.beef"),
+    ({"beef", "steak", "sirloin", "ribeye", "hamburger", "ground beef", "brisket", "roast beef"}, "meat.beef"),
     ({"chicken", "poultry"},         "meat.chicken"),
     ({"pork", "bacon", "ham", "sausage", "pork chop"}, "meat.pork"),
     ({"turkey"},                     "meat.turkey"),
@@ -47,6 +47,7 @@ _LEAF_HINTS: list[tuple[set[str], str]] = [
     ({"juice"},                      "beverages.juice"),
     ({"coffee"},                     "beverages.coffee"),
     ({"tea"},                        "beverages.tea"),
+    ({"steak sauce"},                "condiments.sauce"),
     ({"chips", "crisps", "tortilla chips", "potato chips"}, "snacks.chips"),
     ({"cookie", "biscuit"},          "snacks.cookies"),
     ({"chocolate"},                  "snacks.chocolate"),
@@ -78,6 +79,21 @@ def _normalize(text: str) -> str:
     return text
 
 
+def _food_pattern(keyword: str) -> str:
+    word = re.escape(keyword).replace(r"\ ", r"[\s-]+")
+    if keyword.endswith("y") and keyword[-2] not in "aeiou":
+        return word[:-1] + "(?:y|ies)"
+    if keyword.endswith(("s", "ch", "sh", "to")):
+        return word + "(?:es)?"
+    return word + "s?"
+
+
+_HINTS = [
+    (re.compile(r"\b(?:" + "|".join(_food_pattern(k) for k in sorted(keys)) + r")\b"), leaf)
+    for keys, leaf in reversed(_LEAF_HINTS)
+]
+
+
 def categorize(name: str, taxonomy: Optional[Taxonomy] = None) -> tuple[Optional[str], Optional[str], Optional[str]]:
     """Return (canonical_path, display, subcategory) or (None, None, None).
 
@@ -91,20 +107,7 @@ def categorize(name: str, taxonomy: Optional[Taxonomy] = None) -> tuple[Optional
 
     norm = _normalize(name)
 
-    # 1. Synonym map from bundled taxonomy (e.g. "2%" -> "fat-reduced")
-    tokens = [t for t in re.split(r"[\s\-]+", norm) if t]
-
-    # 2. Leaf hint lookup. Check sets in REVERSE order so the more specific
-    # multi-word sets (e.g. {"oat milk", "almond milk", ...}) win over the
-    # single-word set ({"milk"}).
-    canonical: Optional[str] = None
-    for keys, leaf in reversed(_LEAF_HINTS):
-        for k in keys:
-            if k in norm:
-                canonical = leaf
-                break
-        if canonical:
-            break
+    canonical = next((leaf for pattern, leaf in _HINTS if pattern.search(norm)), None)
 
     # 3. Subcategory detection
     subcategory: Optional[str] = None
@@ -124,7 +127,7 @@ def categorize(name: str, taxonomy: Optional[Taxonomy] = None) -> tuple[Optional
             for e in taxonomy.entries:
                 choices[e["display"].lower()] = e["canonical"]
                 choices[e["canonical"]] = e["canonical"]
-            hit = process.extractOne(norm, list(choices.keys()), scorer=fuzz.partial_ratio)
+            hit = process.extractOne(norm, list(choices.keys()), scorer=fuzz.ratio)
             if hit and hit[1] >= 88:
                 canonical = choices[hit[0]]
         except Exception:

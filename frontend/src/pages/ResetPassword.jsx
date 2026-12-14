@@ -186,7 +186,7 @@ export default function ResetPassword() {
   };
 
   return (
-    <div className="auth-shell auth-shell--single">
+    <div className="auth-shell auth-shell--single recovery-page">
       <div className="auth-aside" aria-hidden="true" style={{ display: "none" }} />
 
       <section className="auth-panel anim-fade" style={{ maxWidth: 460 }}>

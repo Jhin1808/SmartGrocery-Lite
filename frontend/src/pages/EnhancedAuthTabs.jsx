@@ -220,12 +220,12 @@ export default function EnhancedAuthTabs() {
   };
 
   return (
-    <div className="auth-shell market-entry">
+    <div className="auth-shell market-entry storefront">
       <section className="market-start">
         <div className="market-brand"><BrandMark size={36} />ToBuyLists</div>
         <section className="market-guest" aria-labelledby="auth-demo-title">
-          <h2 id="auth-demo-title">What do we<br />need <em>today?</em></h2>
-          <p id="auth-demo-description">Paste a list or type your groceries. No sign-in or account needed.</p>
+          <h2 id="auth-demo-title">Groceries,<br /><em>together.</em></h2>
+          <p id="auth-demo-description">Start with a note or add one item at a time. No sign-in or account needed.</p>
           <button type="button" className="btn btn-primary" onClick={tryDemo}
             disabled={demoLoading || loginLoading || registerLoading}
             aria-describedby="auth-demo-description auth-demo-reset">
@@ -263,7 +263,7 @@ export default function EnhancedAuthTabs() {
 
         <div style={{ marginBottom: 28 }}>
           <h1 style={{ fontSize: 28, fontWeight: 800, letterSpacing: "-0.03em", margin: 0 }}>
-            {activeTab === "login" ? "Welcome back" : "Get started"}
+            {activeTab === "login" ? "Your lists" : "Join ToBuyLists"}
           </h1>
           <p style={{ fontSize: 14.5, color: "var(--text-secondary)", margin: "8px 0 0" }}>
             {activeTab === "login"
