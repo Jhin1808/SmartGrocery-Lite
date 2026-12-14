@@ -7,6 +7,7 @@ import './index.css';
 import './workspace.css';
 import './auth.css';
 import './market.css';
+import './storefront.css';
 import App from './App';
 import reportWebVitals from './reportWebVitals';
 

@@ -1,3 +1,4 @@
+import { correctSteak } from "./groceries";
 // Thin defensive wrapper around the API. Normalizes all responses so the
 // rest of the app can safely call .map() / .find() on them. Falls back to
 // in-memory demo data when the backend is unreachable or returns errors.
@@ -39,7 +40,7 @@ export async function safeGetLists(includeHidden = false) {
 
 export async function safeGetItems(listId) {
   if (isDemo()) return demoGetItems(listId);
-  return safeCall(() => api.apiGetItems(listId), []).then(toArray);
+  return safeCall(() => api.apiGetItems(listId), []).then(toArray).then(items => items.map(correctSteak));
 }
 
 export async function safeGetShares(listId) {
@@ -49,12 +50,12 @@ export async function safeGetShares(listId) {
 
 export async function safeAddItem(listId, patch) {
   if (isDemo()) return demoAddItem(listId, patch);
-  return api.apiAddItem(listId, patch);
+  return correctSteak(await api.apiAddItem(listId, patch));
 }
 
 export async function safeUpdateItem(itemId, patch) {
   if (isDemo()) return demoUpdateItem(itemId, patch);
-  return api.apiUpdateItem(itemId, patch);
+  return correctSteak(await api.apiUpdateItem(itemId, patch));
 }
 
 export async function safeDeleteItem(itemId) {

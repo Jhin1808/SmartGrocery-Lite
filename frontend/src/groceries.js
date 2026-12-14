@@ -1,7 +1,7 @@
 const departments = [
   ["produce", "Produce", /\b(apples?|avocados?|bananas?|berries|strawberries|blueberries|oranges?|lemons?|limes?|tomato(es)?|onions?|garlic|peppers?|carrots?|broccoli|cilantro|potato(es)?|lettuce|spinach|kale|cucumbers?|grapes?|mushrooms?|pears?|mango(es)?|celery|zucchini|ginger)\b/i],
   ["bakery", "Bakery", /\b(bread|bagels?|buns?|rolls?|croissants?|tortillas?|sourdough|baguettes?)\b/i],
-  ["meat", "Meat", /\b(chicken|beef|pork|lamb|turkey|bacon|ham|sausages?|steaks?|meat)\b/i],
+  ["meat", "Meat", /\b(chicken|beef|pork|lamb|turkey|bacon|ham|sausages?|steaks?|sirloin|ribeye|hamburgers?|meat)\b/i],
   ["seafood", "Seafood", /\b(shrimp|salmon|fish|tilapia|cod|crab|prawns?)\b/i],
   ["pantry", "Pantry", /\b(rice|pasta|noodles|spaghetti|flour|salt|sugar|oats|oil|beans|lentils|cereal|sauce|soup|broth|stock|peanut butter|vinegar|honey|canned|tuna)\b/i],
   ["snacks", "Snacks", /\b(chips|cookies|crackers|nuts|popcorn|chocolate)\b/i],
@@ -15,7 +15,16 @@ const departments = [
 const byKey = new Map(departments.map(entry => [entry[0], entry]));
 const matchOrder = ["frozen", "pantry", "household", "produce", "bakery", "meat", "seafood", "snacks", "beverages", "dairy"];
 
+// Older API versions matched "tea" inside "steak".
+export function correctSteak(item) {
+  if (item?.category !== "beverages.tea" || !/\bsteaks?\b/i.test(item.name) || /\btea\b/i.test(item.name)) return item;
+  const category = /\bsteak sauce\b/i.test(item.name) ? "condiments.sauce"
+    : /\b(tuna|salmon|fish)\b/i.test(item.name) ? "seafood.fish" : "meat.beef";
+  return { ...item, category, subcategory: null };
+}
+
 export function department(item) {
+  item = correctSteak(item);
   const key = item.category?.split(".")[0];
   const known = departments.find(([id]) => id === ({ eggs: "dairy", condiments: "pantry" }[key] || key));
   if (known) return known;

@@ -1,4 +1,4 @@
-import { groupGroceries, parseGroceries } from "./groceries";
+import { correctSteak, groupGroceries, parseGroceries } from "./groceries";
 
 test("reads phone checklists, counts and weights without duplicating units", () => {
   expect(parseGroceries("- [ ] 2 milk\n[x] oranges\navocados x3, chicken 2 lb; 2 lb rice\n1. Eggs")).toEqual([
@@ -18,4 +18,13 @@ test("explicit categories win, frozen items come last and unknown items remain v
 
 test("checked and blank rows are skipped", () => {
   expect(parseGroceries(" \n[x] eggs\n- [ ] \n")).toEqual([]);
+});
+
+test("corrects legacy steak labels without changing saved data or iced tea", () => {
+  const steak = { name: "Sirloin steak", category: "beverages.tea" };
+  const tea = { name: "Iced tea", category: "beverages.tea" };
+  expect(correctSteak(steak).category).toBe("meat.beef");
+  expect(steak.category).toBe("beverages.tea");
+  expect(correctSteak(tea)).toBe(tea);
+  expect(groupGroceries([steak])[0].id).toBe("meat");
 });

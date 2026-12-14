@@ -124,13 +124,13 @@ export default function Account() {
   };
 
   return (
-    <div className="lm-container" style={{ paddingTop: 24, paddingBottom: 60, maxWidth: 820 }}>
+    <div className="lm-container profile-page">
       <div className="lm-hero">
         <h1 className="lm-hero__title">Account</h1>
         <p className="lm-hero__subtitle">Manage your profile, security, and preferences.</p>
       </div>
 
-      <div className="lm-card lm-card--elevated anim-fade" style={{ overflow: "hidden" }}>
+      <div className="lm-card profile-grid anim-fade" style={{ overflow: "hidden" }}>
         <div style={{ padding: "20px 24px", display: "flex", alignItems: "center", gap: 16, borderBottom: "1px solid var(--border)", background: "var(--surface-hover)" }}>
           <Avatar user={user} url={savedAvatarSrc} />
           <div style={{ minWidth: 0, flex: 1 }}>

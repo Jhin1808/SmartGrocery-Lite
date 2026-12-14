@@ -978,7 +978,7 @@ export default function EnhancedLists() {
           <h1>Shopping lists</h1>
           <Link to="/everyday" className="workspace-everyday-link">Restock your regulars</Link>
         </div>
-        <span className="workspace-list-total">{visibleLists.length} {visibleLists.length === 1 ? "list" : "lists"}</span>
+        <img src="/market.svg" width="162" height="75" className="workspace-produce" alt="" />
       </div>
 
       <button type="button" className="workspace-list-toggle" aria-expanded={listPickerOpen || !selectedId}

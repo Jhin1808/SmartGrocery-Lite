@@ -60,21 +60,16 @@ export default function DemoLists() {
   }
 
   return (
-    <div className="simple-demo">
+    <div className="simple-demo market-book">
       <header className="simple-demo-header">
         <span className="simple-demo-brand"><BrandMark /> ToBuyLists</span>
         <button type="button" className="simple-demo-link" onClick={leaveDemo}>Exit guest list</button>
       </header>
       <main className="simple-demo-main">
-        <p className="simple-demo-note">{guestSaved()
-          ? "Saved in this browser. Anyone using this browser can open your guest lists."
-          : "Storage unavailable. Your changes may disappear after a refresh."}</p>
-
-
-
+        {!guestSaved() && <p className="guest-warning" role="alert">Storage unavailable. Your changes may disappear after a refresh.</p>}
         <section className="simple-demo-paper" aria-label="Your grocery list">
           <div className="simple-demo-list-heading">
-            <h1>{selectedList?.name || "Your first list"}</h1>
+            <div><span className="trip-label">Shopping list</span><h1>{selectedList?.name || "Your first list"}</h1></div>
             {lists.length > 1 && (
               <div className="simple-demo-picker">
                 <label htmlFor="demo-list-picker">Switch list</label>
@@ -152,6 +147,9 @@ export default function DemoLists() {
             </>
           ) : <p className="simple-demo-empty">Give your list a name below to get started.</p>}
         </section>
+        <aside className="guest-rail" aria-label="Guest lists">
+        <h2>Guest lists</h2>
+        <p className="simple-demo-note">Anyone using this browser can open your guest lists.</p>
         <form className="simple-demo-create" onSubmit={createList}>
           <label htmlFor="demo-list-name">Create a grocery list</label>
           <div className="simple-demo-input-row join">
@@ -187,6 +185,7 @@ export default function DemoLists() {
           }}>Keep this list</button>
           {saveError && <p role="alert">{saveError}</p>}
         </section>
+        </aside>
       </main>
     </div>
   );

@@ -68,7 +68,7 @@ await page.emulateMedia({reducedMotion:'reduce'});assert.equal(await ink(),'none
 await click('Create account'); await page.locator('#reg-email').waitFor();await fits();
 await page.locator('.lm-tab').first().click();await page.locator('#login-email').waitFor();
 await page.emulateMedia({reducedMotion:'no-preference'});
-await shot('phone');await click('Open guest list');
+await click('Open guest list');
 const input=page.locator('#demo-item-name');
 await input.fill('Kale');
 await input.press('Enter');
@@ -89,7 +89,7 @@ await page.goto('https://local.test/lists');
 await page.getByText('Shopping lists',{exact:true}).first().waitFor();await fits();
 await page.setViewportSize({width:1366,height:800});await fits();
 await page.setViewportSize({width:375,height:812});
-await page.goto('https://local.test/lists/7');
+await shot('lists');await page.goto('https://local.test/account');await page.locator('.profile-grid').waitFor();await fits();await page.goto('https://local.test/reset');await page.locator('.recovery-page').waitFor();await fits();await page.goto('https://local.test/lists/7');
 await click('Reuse list');await fits();await click('Create copy');await page.getByText(/0 items confirmed/).waitFor();await click('Close');await click('Shop');
 await page.getByLabel('Search items').fill('unmatched');
 await click('Clear filters');
