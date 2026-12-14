@@ -77,36 +77,6 @@ function StrengthMeter({ password }) {
   );
 }
 
-function AuthAside() {
-  return (
-    <aside className="auth-aside" aria-label="About ToBuyLists">
-      <div className="auth-wordmark">
-        <BrandMark size={36} />
-        <span>ToBuyLists</span>
-      </div>
-      <div className="auth-story">
-        <h2>One list.<br />Fewer forgotten groceries.</h2>
-        <p>A place for the milk you’re out of, the dinner you’re planning,
-          and the things someone else said they’d pick up.</p>
-        <div className="auth-shopping-note" aria-label="Example grocery list">
-          <div className="auth-note-heading">
-            <h3>This week’s groceries</h3>
-            <span>Sample list</span>
-          </div>
-          <ul>
-            <li className="auth-note-done"><i className="bi bi-check2" aria-hidden="true" /><span>Sourdough bread</span><span>1 loaf</span></li>
-            <li><i className="bi bi-square" aria-hidden="true" /><span>Whole milk</span><span>2 bottles</span></li>
-            <li><i className="bi bi-square" aria-hidden="true" /><span>Baby spinach</span><span>1 bag</span></li>
-            <li><i className="bi bi-square" aria-hidden="true" /><span>Free-range eggs</span><span>12 eggs</span></li>
-          </ul>
-          <p><i className="bi bi-people" aria-hidden="true" /> Share a list with your household.</p>
-        </div>
-      </div>
-      <p className="auth-aside-footer">Plan together. Pick things up. Put dinner on.</p>
-    </aside>
-  );
-}
-
 function GoogleButton({ onClick, disabled, children }) {
   return (
     <button
@@ -250,20 +220,13 @@ export default function EnhancedAuthTabs() {
   };
 
   return (
-    <div className="auth-shell">
-      <AuthAside />
-
-      <section className="auth-panel" aria-label="Your account">
-        <div className="auth-mobile-brand">
-          <BrandMark size={32} />
-          <span style={{ fontWeight: 800, fontSize: 16, letterSpacing: "-0.02em" }}>ToBuyLists</span>
-        </div>
-
-        {pendingDemo() && <p className="auth-kept-draft" role="status">Your guest list is waiting. Sign in or create an account to save it.</p>}
-        <section className="auth-demo-entry" aria-labelledby="auth-demo-title">
-          <h2 id="auth-demo-title">Need a quick grocery list?</h2>
-          <p id="auth-demo-description">Paste your notes or add items by hand. No sign-in or account needed.</p>
-          <button type="button" className="btn btn-primary btn-block" onClick={tryDemo}
+    <div className="auth-shell market-entry">
+      <section className="market-start">
+        <div className="market-brand"><BrandMark size={36} />ToBuyLists</div>
+        <section className="market-guest" aria-labelledby="auth-demo-title">
+          <h2 id="auth-demo-title">What do we<br />need today?</h2>
+          <p id="auth-demo-description">Paste a list or type your groceries. No sign-in or account needed.</p>
+          <button type="button" className="btn btn-primary" onClick={tryDemo}
             disabled={demoLoading || loginLoading || registerLoading}
             aria-describedby="auth-demo-description auth-demo-reset">
             {demoLoading ? <><span className="lm-spinner" /> Opening your list…</> : <>Open guest list <i className="bi bi-arrow-right" aria-hidden="true" /></>}
@@ -272,7 +235,11 @@ export default function EnhancedAuthTabs() {
           {demoError && <div className="lm-alert lm-alert--danger" role="alert">{demoError}</div>}
         </section>
 
-        <p className="auth-account-intro">Want to keep your lists? Sign in or create an account.</p>
+
+        <img className="market-art" alt="" src="/market.svg" width="520" height="240" />
+      </section>
+      <section className="auth-panel" aria-label="Your account">
+        {pendingDemo() && <p className="auth-kept-draft" role="status">Your guest list is waiting. Sign in or create an account to save it.</p>}
         <div className="auth-account-actions">
           <div className="lm-tabs" role="group" aria-label="Account action">
             <button
@@ -300,7 +267,7 @@ export default function EnhancedAuthTabs() {
           </h1>
           <p style={{ fontSize: 14.5, color: "var(--text-secondary)", margin: "8px 0 0" }}>
             {activeTab === "login"
-              ? "Sign in to access your lists and pick up where you left off."
+              ? "Sign in to share lists and pick up where you left off."
               : "Create an account to start your household’s grocery list."}
           </p>
         </div>

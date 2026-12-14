@@ -326,9 +326,6 @@ export default function ListDetail() {
           <i className="bi bi-arrow-left" /> Back to lists
         </Link>
         <div style={{ display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" }}>
-          <span style={{ width: 48, height: 48, display: "grid", placeItems: "center", borderRadius: 12, background: "var(--color-primary-soft)", color: "var(--color-primary)", fontSize: 22 }}>
-            <i className="bi bi-basket3-fill" />
-          </span>
           <div style={{ flex: 1, minWidth: 0 }}>
             <h1 className="lm-hero__title truncate" style={{ marginBottom: 4 }}>{listName}</h1>
             <div style={{ fontSize: 13, color: "var(--text-muted)", display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>

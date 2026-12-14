@@ -1127,11 +1127,6 @@ export default function EnhancedLists() {
             </div>
 
             <div className="workspace-list-actions">
-              {selectedId && (
-                <span className="lm-badge lm-badge--brand">
-                  {pendingItems(selectedId)} / {totalItems(selectedId)} to buy
-                </span>
-              )}
 
               <button
                 type="button"
@@ -1170,6 +1165,7 @@ export default function EnhancedLists() {
 
           {selectedId && !loading && (
             <div className="workspace-summary" aria-label="List summary">
+              {totalItems(selectedId) > 0 && <progress aria-label="Groceries purchased" value={purchasedCount} max={totalItems(selectedId)} />}
               <span><i className="bi bi-basket2" aria-hidden="true" /><strong>{pendingItems(selectedId)}</strong> to buy</span>
               <span><i className="bi bi-check2-circle" aria-hidden="true" /><strong>{purchasedCount}</strong> purchased</span>
               {expiringSoonCount > 0 && <span className="workspace-expiring"><i className="bi bi-clock" aria-hidden="true" />{expiringSoonCount} expiring soon</span>}
