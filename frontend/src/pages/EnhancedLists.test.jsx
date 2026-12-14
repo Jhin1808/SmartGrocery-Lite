@@ -217,7 +217,7 @@ test("restores the last list in this tab and keeps manual selections separate by
   apiSafe.safeGetLists.mockResolvedValue([{ id: 4, name: "First", owner_id: 1 }, { id: 8, name: "Second", owner_id: 1 }]);
   render(<EnhancedLists />);
   await screen.findByRole("heading", { name: "Second" });
-  fireEvent.click(screen.getByRole("button", { name: /First/ }));
+  fireEvent.click(screen.getByRole("button", { name: /^First/ }));
   await waitFor(() => expect(sessionStorage.getItem("shopping-list:1")).toBe("4"));
   expect(sessionStorage.getItem("shopping-list:2")).toBeNull();
 });

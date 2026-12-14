@@ -29,6 +29,9 @@ if(method==='POST' && url.pathname.endsWith('/lists/'))return route.fulfill({hea
 if(method==='POST' && url.pathname.endsWith('/23/items'))return route.fulfill({headers,status:400,json:{detail:'test'}});
         if(url.pathname.endsWith('/7/items'))json=[{id:8,name:'Carrots',quantity:1,purchased:false},{id:9,name:'Sirloin steak',category:'beverages.tea',quantity:2,purchased:false},{id:10,name:'Whole milk',quantity:1,purchased:true}];
 if(url.pathname.endsWith('/everyday'))json={staples:[{id:7,name:'Eggs',quantity:1}],recent:[],use_first:[],restocked_list_ids:[]};
+if(url.pathname.endsWith('/recipes/search'))json=[{external_id:"42",title:"Chicken and rice",category:"Dinner",area:"Italian"}];
+if(url.pathname.endsWith('/templates'))json=[{slug:"weekend",name:"Weekend groceries",item_count:8,category:"meal",description:"Everything for a weekend breakfast."}];
+if(url.pathname.endsWith('/templates/categories'))json=["meal","household","diet","party"];
 if(url.pathname.endsWith('/kroger/status'))json={configured:true};
 
         if(method==='PATCH'){
@@ -92,7 +95,8 @@ await fits();
 for (const route of ['account','everyday','recipes','templates','stores','help']){
  await visit(route);await page.locator('main h1, main .lm-empty__title, main .alert').first().waitFor();
  if(route==='help'){await page.getByLabel('Search help').fill('password');await click('How do I change my password?')}
- if(route==='account'){await click('Security');await shot('account')}
+ if(route==='recipes'&&await page.getByLabel("Search recipes").count()){await page.getByLabel("Search recipes").fill('Chicken');await page.getByText('Chicken and rice').waitFor();}
+ if(route==='account'){await click('Security');await page.setViewportSize({width:375,height:812});await shot("account")}
  if(route==='everyday'){await click('Buy again');await click('Use soon');await click('My regulars');await page.setViewportSize({width:375,height:812});await shot('everyday')}
  for (const width of [320,375,768,1366]){
   await page.setViewportSize({width,height:812});await fits();

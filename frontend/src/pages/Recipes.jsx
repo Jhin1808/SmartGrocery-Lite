@@ -79,6 +79,7 @@ function Toasts({ items, onDismiss }) {
 }
 
 function RecipeCard({ recipe, onClick }) {
+  const [missingImage, setMissingImage] = useState(false);
   return (
     <button
       type="button"
@@ -86,8 +87,8 @@ function RecipeCard({ recipe, onClick }) {
       onClick={() => onClick(recipe)}
     >
       <div className="lm-recipe-card__media">
-        {recipe.image_url ? (
-          <img src={recipe.image_url} alt="" loading="lazy" onError={(e) => { e.currentTarget.style.display = "none"; }} />
+        {recipe.image_url && !missingImage ? (
+          <img src={recipe.image_url} alt="" loading="lazy" onError={() => setMissingImage(true)} />
         ) : (
           <span className="lm-recipe-card__placeholder">
             <i className="bi bi-egg-fried" />
@@ -99,7 +100,7 @@ function RecipeCard({ recipe, onClick }) {
         <h3 className="lm-recipe-card__title">{recipe.title || "Untitled"}</h3>
         <div className="lm-recipe-card__meta">
           {recipe.category && <span className="lm-recipe-card__cat"><i className="bi bi-tag" /> {recipe.category}</span>}
-          {recipe.source_url && <span className="lm-recipe-card__src"><i className="bi bi-link-45deg" /> Source</span>}
+          <i className="bi bi-arrow-right ms-auto" aria-hidden="true" />
         </div>
       </div>
     </button>
@@ -423,8 +424,8 @@ export default function Recipes() {
 
           {!query && (
             <div className="lm-recipes-suggestions">
-              <span className="eyebrow" style={{ fontSize: 11, color: "var(--text-muted)" }}>Try:</span>
-              {SUGGESTIONS.map((s) => (
+              <span className="suggestion-label">Popular searches</span>
+              {SUGGESTIONS.slice(0, 6).map((s) => (
                 <button
                   key={s}
                   type="button"
@@ -454,6 +455,7 @@ export default function Recipes() {
             </div>
           )}
 
+          {results.length > 0 && <div className="found-count" role="status">{results.length} {results.length === 1 ? "recipe" : "recipes"} for “{debounced.trim()}”</div>}
           {results.length > 0 && (
             <div className="lm-recipes-grid">
               {results.map((r) => (

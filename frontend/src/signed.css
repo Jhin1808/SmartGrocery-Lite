@@ -246,3 +246,31 @@
 [data-theme="dark"] .everyday-page :is(.everyday-row-copy span, time, summary, .everyday-quantity, .everyday-batch-note, .everyday-pin-form p, .everyday-add-all) { color: var(--text-secondary); }
 [data-theme="dark"] .everyday-page :is(summary:hover, .everyday-text-button:hover, .everyday-add-all:hover, .everyday-item-options[open] summary) { background: var(--surface-hover); }
 [data-theme="dark"] .everyday-page .everyday-date-due { color: #ffb4a9; }
+
+.discover-page .lm-templates-grid, .discover-page .lm-recipes-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill,minmax(min(100%,300px),1fr));
+  gap: 18px;
+}
+.discover-page .lm-template-card__preview-btn { width: 100%; flex: 1; align-items: stretch; }
+.discover-page .template-overview { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 18px 18px 0; color: var(--text-secondary); font-size: 14px; }
+.template-overview i { margin-right: 8px; color: var(--color-primary); }
+.discover-page .lm-template-card__body { padding: 16px 18px 22px; }
+.discover-page .lm-template-card__title, .discover-page .lm-recipe-card__title {
+  font: 500 24px/1.22 var(--store-display); letter-spacing: -.025em; overflow-wrap: anywhere;
+}
+.discover-page .lm-template-card__desc { font-size: 14px; line-height: 1.55; }
+.discover-page .lm-template-card__actions { padding: 10px 14px; justify-content: space-between; flex-wrap: wrap; }
+.discover-page .lm-recipe-card { flex-direction: row; align-items: center; padding: 10px; }
+.discover-page .lm-recipe-card__media { width: 90px; height: 96px; border-radius: 8px; flex-shrink: 0; }
+.discover-page .lm-recipe-card__body { flex: 1; min-width: 0; justify-content: center; padding-block: 6px; }
+.discover-page .lm-recipe-card__area { top: auto; bottom: 0; left: 0; width: 100%; text-align: center; border-radius: 0; }
+.discover-page .lm-recipe-card__title { font-size: 20px; }
+.suggestion-label, .found-count { font-size: 14px; font-weight: 600; color: var(--text-secondary); overflow-wrap: anywhere; }
+.discover-page .lm-recipes-search__mode, .discover-page .lm-templates-cats { display: flex; gap: 4px; flex-wrap: wrap; }
+@media (max-width: 540px) {
+  .app-main--nav .discover-page .lm-card__body { padding: 14px; }
+  .discover-page .lm-recipes-search__mode { display: grid; width: 100%; grid-template-columns: auto auto; }
+  .discover-page .lm-recipes-search__mode-btn { font-size: 13px; padding: 6px; }
+  .discover-page .lm-templates-search, .discover-page .lm-recipes-search__input { width: 100%; min-width: 0; }
+}

@@ -87,24 +87,20 @@ function Toasts({ items, onDismiss }) {
 
 function TemplateCard({ tpl, onClick, onClone }) {
   return (
-    <div className={"lm-template-card lm-template-card--accent-" + (tpl.category || "meal")}>
+    <article className="lm-template-card">
       <button
         type="button"
         className="lm-template-card__preview-btn"
         onClick={() => onClick(tpl)}
         aria-label={`Preview ${tpl.name}`}
       >
-        <div className="lm-template-card__media" aria-hidden="true">
-          <span className="lm-template-card__emoji">{tpl.emoji || "🛒"}</span>
-          <span className="lm-template-card__count">
-            <i className="bi bi-basket" /> {tpl.item_count}
-          </span>
+        <div className="template-overview">
+          <span><i className={"bi " + ({ meal: "bi-basket2", party: "bi-balloon", household: "bi-house", diet: "bi-heart", lifestyle: "bi-sun" }[tpl.category] || "bi-list-check")} aria-hidden="true" />
+            {CATEGORY_LABELS[tpl.category] || tpl.category || "Shopping list"}</span>
+          <span>{tpl.item_count} {tpl.item_count === 1 ? "item" : "items"}</span>
         </div>
         <div className="lm-template-card__body">
           <h3 className="lm-template-card__title">{tpl.name}</h3>
-          <span className="lm-template-card__cat">
-            <i className="bi bi-tag" /> {CATEGORY_LABELS[tpl.category] || tpl.category}
-          </span>
           {tpl.description && (
             <p className="lm-template-card__desc">{tpl.description}</p>
           )}
@@ -118,7 +114,7 @@ function TemplateCard({ tpl, onClick, onClone }) {
           <i className="bi bi-cart-plus" /> Use template
         </button>
       </div>
-    </div>
+    </article>
   );
 }
 
@@ -145,7 +141,6 @@ function TemplateDetail({ tpl, onClose, lists, onCloned }) {
       onClose={onClose}
       title={
         <span style={{ display: "inline-flex", alignItems: "center", gap: 10 }}>
-          {tpl.emoji && <span style={{ fontSize: 26 }}>{tpl.emoji}</span>}
           <span>{tpl.name}</span>
         </span>
       }
