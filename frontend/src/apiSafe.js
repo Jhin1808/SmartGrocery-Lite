@@ -33,13 +33,15 @@ function safeCall(fn, fallback) {
   }
 }
 
-export async function safeGetLists(includeHidden = false) {
+export async function safeGetLists(includeHidden = false, { strict = false } = {}) {
   if (isDemo()) return demoGetLists(includeHidden);
+  if (strict) return toArray(await api.apiGetLists(includeHidden));
   return safeCall(() => api.apiGetLists(includeHidden), []).then(toArray);
 }
 
-export async function safeGetItems(listId) {
+export async function safeGetItems(listId, { strict = false } = {}) {
   if (isDemo()) return demoGetItems(listId);
+  if (strict) return toArray(await api.apiGetItems(listId)).map(correctSteak);
   return safeCall(() => api.apiGetItems(listId), []).then(toArray).then(items => items.map(correctSteak));
 }
 

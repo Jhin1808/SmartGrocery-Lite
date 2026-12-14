@@ -79,6 +79,7 @@ function Toasts({ items, onDismiss }) {
 }
 
 function RecipeCard({ recipe, onClick }) {
+  const [missingImage, setMissingImage] = useState(false);
   return (
     <button
       type="button"
@@ -86,8 +87,8 @@ function RecipeCard({ recipe, onClick }) {
       onClick={() => onClick(recipe)}
     >
       <div className="lm-recipe-card__media">
-        {recipe.image_url ? (
-          <img src={recipe.image_url} alt="" loading="lazy" onError={(e) => { e.currentTarget.style.display = "none"; }} />
+        {recipe.image_url && !missingImage ? (
+          <img src={recipe.image_url} alt="" loading="lazy" onError={() => setMissingImage(true)} />
         ) : (
           <span className="lm-recipe-card__placeholder">
             <i className="bi bi-egg-fried" />
@@ -99,7 +100,7 @@ function RecipeCard({ recipe, onClick }) {
         <h3 className="lm-recipe-card__title">{recipe.title || "Untitled"}</h3>
         <div className="lm-recipe-card__meta">
           {recipe.category && <span className="lm-recipe-card__cat"><i className="bi bi-tag" /> {recipe.category}</span>}
-          {recipe.source_url && <span className="lm-recipe-card__src"><i className="bi bi-link-45deg" /> Source</span>}
+          <i className="bi bi-arrow-right ms-auto" aria-hidden="true" />
         </div>
       </div>
     </button>
@@ -295,12 +296,12 @@ export default function Recipes() {
     (async () => {
       try {
         const data = await safeGetLists(false);
-        setLists(Array.isArray(data) ? data.filter((l) => !l.hidden) : []);
+        setLists(Array.isArray(data) ? data.filter(l => !l.hidden && (l.owner_id === user?.id || l.role === "editor")) : []);
       } catch {
         // non-fatal; we'll show a "no lists" hint
       }
     })();
-  }, []);
+  }, [user?.id]);
 
   useEffect(() => {
     if (!isDemo()) return;
@@ -311,14 +312,21 @@ export default function Recipes() {
   }, []);
 
   useEffect(() => {
-    if (!user) return;
-    const q = (debounced || "").trim();
+    if (!user || !FEATURE_RECIPES) return;
+    const id = ++reqIdRef.current;
+    const q = query.trim();
+    if (query !== debounced) {
+      setResults([]);
+      setLoading(!!q);
+      setError("");
+      return;
+    }
     if (!q) {
+      setLoading(false);
       setResults([]);
       setError("");
       return;
     }
-    const id = ++reqIdRef.current;
     setLoading(true);
     setError("");
     apiRecipeSearch(mode === "ingredient" ? { ingredient: q } : { q })
@@ -334,7 +342,7 @@ export default function Recipes() {
       .finally(() => {
         if (id === reqIdRef.current) setLoading(false);
       });
-  }, [debounced, mode, user, reqIdRef]);
+  }, [query, debounced, mode, user, reqIdRef]);
 
   const pushToast = (toast) => {
     const id = Date.now() + Math.random();
@@ -370,10 +378,10 @@ export default function Recipes() {
   }
 
   return (
-    <div className="lm-container" style={{ paddingTop: 24, paddingBottom: 60 }}>
+    <div className="lm-container discover-page">
       <div className="lm-hero">
         <h1 className="lm-hero__title">Recipes</h1>
-        <p className="lm-hero__subtitle">Find a recipe and add its ingredients to any list with one tap.</p>
+        <p className="lm-hero__subtitle">Search by dish or ingredient, then add what you need to a shopping list.</p>
       </div>
 
       <div className="lm-card lm-card--elevated">
@@ -402,12 +410,12 @@ export default function Recipes() {
             <div className="lm-recipes-search__input">
               <i className="bi bi-search" />
               <input
-                type="text"
+                type="search"
                 className="form-control"
                 placeholder={mode === "ingredient" ? "e.g. chicken, rice, tomato…" : "e.g. carbonara, stir fry…"}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                autoFocus
+                aria-label="Search recipes"
                 style={{ height: 44, paddingLeft: 38 }}
               />
               {loading && <span className="lm-recipes-search__spinner"><span className="lm-spinner" /></span>}
@@ -416,8 +424,8 @@ export default function Recipes() {
 
           {!query && (
             <div className="lm-recipes-suggestions">
-              <span className="eyebrow" style={{ fontSize: 11, color: "var(--text-muted)" }}>Try:</span>
-              {SUGGESTIONS.map((s) => (
+              <span className="suggestion-label">Popular searches</span>
+              {SUGGESTIONS.slice(0, 6).map((s) => (
                 <button
                   key={s}
                   type="button"
@@ -436,16 +444,18 @@ export default function Recipes() {
             </div>
           )}
 
-          {query && !loading && !error && results.length === 0 && (
+          {query.trim() && query === debounced && !loading && !error && results.length === 0 && (
             <div className="lm-empty" style={{ padding: "36px 12px" }}>
               <div className="lm-empty__art"><i className="bi bi-search" /></div>
               <h3 className="lm-empty__title">No recipes found</h3>
               <p className="lm-empty__desc">
                 Try a different {mode === "ingredient" ? "ingredient" : "name"} or check your spelling.
               </p>
+              <button type="button" className="btn btn-outline" onClick={() => setQuery("")}>Clear search</button>
             </div>
           )}
 
+          {results.length > 0 && <div className="found-count" role="status">{results.length} {results.length === 1 ? "recipe" : "recipes"} for “{debounced.trim()}”</div>}
           {results.length > 0 && (
             <div className="lm-recipes-grid">
               {results.map((r) => (

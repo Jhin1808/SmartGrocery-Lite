@@ -22,7 +22,7 @@ async function readPhoto(file) {
   }
 }
 
-export default function GroceryImport({ onAdd, existing, onDone }) {
+export default function GroceryImport({ onAdd, existing, onDone, actions }) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState("");
   const [rows, setRows] = useState([]);
@@ -103,7 +103,8 @@ export default function GroceryImport({ onAdd, existing, onDone }) {
   return (
     <section className="grocery-import" aria-label="Import groceries">
       <div className="gi-actions">
-        <button type="button" disabled={!!busy} onClick={() => { setOpen(!open); setNotice(""); }}>
+        {actions}
+        <button type="button" aria-expanded={open} disabled={!!busy} onClick={() => { setOpen(!open); setNotice(""); }}>
           <i className="bi bi-clipboard" /> {open ? "Close import" : "Paste list"}
         </button>
         <input hidden ref={photo} type="file" accept="image/*" aria-label="Choose grocery photo" onChange={scan} />

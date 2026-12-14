@@ -103,7 +103,7 @@ test("keeps sidebar share action and item count in a non-overlapping trailing gr
 
   const actions = listRow.querySelector(".lm-list__item-actions");
   expect(actions).not.toBeNull();
-  expect(within(actions).getByText("1")).toBeInTheDocument();
+  expect(await within(actions).findByText("1")).toBeInTheDocument();
   expect(within(actions).getByLabelText("Share Groceries")).toBeInTheDocument();
 });
 
@@ -181,4 +181,58 @@ test("read-only viewers cannot import groceries", async () => {
   await screen.findByText("Bread");
   expect(screen.queryByText("Paste list")).not.toBeInTheDocument();
   expect(screen.queryByText("Scan photo")).not.toBeInTheDocument();
+});
+
+test("opens the requested list without loading the first list", async () => {
+  apiSafe.safeGetLists.mockResolvedValue([{ id: 4, name: "First", owner_id: 1 }, { id: 7, name: "Dinner", owner_id: 1 }]);
+  apiSafe.safeGetItems.mockResolvedValue([{ id: 10, name: "Sirloin steak", quantity: 1 }]);
+  render(<EnhancedLists requestedId={7} />);
+  await screen.findByText("Sirloin steak");
+  expect(apiSafe.safeGetItems).toHaveBeenCalledTimes(1);
+  expect(apiSafe.safeGetItems).toHaveBeenCalledWith(7, { strict: true });
+  fireEvent.click(screen.getByText("Sort & filter"));
+  expect(screen.getByRole("option", { name: "Meat (1)" })).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText("Search items"), { target: { value: "coffee" } });
+  fireEvent.click(screen.getByText("Clear filters"));
+  expect(screen.getByText("Sirloin steak")).toBeInTheDocument();
+});
+
+test("does not open a different list for an unavailable link", async () => {
+  apiSafe.safeGetLists.mockResolvedValue([{ id: 4, name: "First", owner_id: 1 }]);
+  render(<EnhancedLists requestedId={7} />);
+  await screen.findByText("List unavailable");
+  expect(apiSafe.safeGetItems).not.toHaveBeenCalled();
+});
+
+test("retries item loads without showing an empty list", async () => {
+  apiSafe.safeGetLists.mockResolvedValue([{ id: 4, name: "Dinner", owner_id: 1 }]);
+  apiSafe.safeGetItems.mockRejectedValueOnce(new Error("Offline")).mockResolvedValue([{ id: 1, name: "Bread", quantity: 1 }]);
+  render(<EnhancedLists />);
+  fireEvent.click(await screen.findByText("Try again"));
+  await screen.findByText("Bread");
+});
+
+test("restores the last list in this tab and keeps manual selections separate by user", async () => {
+  sessionStorage.setItem("shopping-list:1", "8");
+  apiSafe.safeGetLists.mockResolvedValue([{ id: 4, name: "First", owner_id: 1 }, { id: 8, name: "Second", owner_id: 1 }]);
+  render(<EnhancedLists />);
+  await screen.findByRole("heading", { name: "Second" });
+  fireEvent.click(screen.getByRole("button", { name: /^First/ }));
+  await waitFor(() => expect(sessionStorage.getItem("shopping-list:1")).toBe("4"));
+  expect(sessionStorage.getItem("shopping-list:2")).toBeNull();
+});
+
+test("keeps undeleted items visible if clearing a list stops early", async () => {
+  apiSafe.safeGetLists.mockResolvedValue([{ id: 4, name: "Dinner", owner_id: 1 }]);
+  apiSafe.safeGetItems.mockResolvedValue([{ id: 1, name: "Bread", quantity: 1 }, { id: 2, name: "Pears", quantity: 2 }]);
+  apiSafe.safeDeleteItem.mockResolvedValueOnce(null).mockRejectedValueOnce(new Error("Offline"));
+  render(<EnhancedLists />);
+  await screen.findByText("Bread");
+  fireEvent.click(screen.getByLabelText("List options"));
+  fireEvent.click(screen.getByText("Clear all items"));
+  expect(apiSafe.safeDeleteItem).not.toHaveBeenCalled();
+  fireEvent.click(within(screen.getByRole("dialog")).getByText("Clear all items"));
+  await screen.findByText(/Stopped clearing/);
+  expect(screen.getByText("Pears")).toBeInTheDocument();
+  expect(screen.queryByText("Bread")).toBeNull();
 });

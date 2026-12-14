@@ -64,7 +64,7 @@ function AppShell() {
       <Suspense fallback={null}>
         {user && !demoMode && <NavBar />}
       </Suspense>
-      <main className={"app-main" + (user ? " app-main--nav" : "")}>
+      <main id="main" tabIndex={-1} className={"app-main" + (user ? " app-main--nav" : "")}>
         <Suspense fallback={null}>
           <Routes>
             <Route path="/" element={<Navigate to={user ? "/lists" : "/login"} replace />} />

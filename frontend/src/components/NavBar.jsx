@@ -1,3 +1,4 @@
+import Avatar from "./Avatar";
 import BrandMark from "../components/BrandMark";
 import { useEffect, useRef, useState } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
@@ -12,46 +13,6 @@ function Brand() {
       <BrandMark size={36} />
       <span>ToBuyLists</span>
     </NavLink>
-  );
-}
-
-function Avatar({ user, size = 32 }) {
-  const label = (user?.name || user?.email || "U").trim();
-  const initials = label
-    .split(/\s+/)
-    .map((p) => p[0])
-    .filter(Boolean)
-    .slice(0, 2)
-    .join("")
-    .toUpperCase() || "U";
-  const palette = [
-    "linear-gradient(135deg, #14b8a6, #0f766e)",
-    "linear-gradient(135deg, #f59e0b, #d97706)",
-    "linear-gradient(135deg, #8b5cf6, #6d28d9)",
-    "linear-gradient(135deg, #f43f5e, #be123c)",
-    "linear-gradient(135deg, #0ea5e9, #0369a1)",
-  ];
-  const idx = (label.charCodeAt(0) || 0) % palette.length;
-  const sizeClass = size <= 28 ? "lm-avatar--sm" : size >= 64 ? "lm-avatar--lg" : "lm-avatar--md";
-
-  if (user?.picture) {
-    return (
-      <span className={`lm-avatar ${sizeClass}`} style={{ width: size, height: size }}>
-        <img
-          src={user.picture}
-          alt=""
-          onError={(e) => { e.currentTarget.style.display = "none"; }}
-        />
-      </span>
-    );
-  }
-  return (
-    <span
-      className={`lm-avatar ${sizeClass}`}
-      style={{ width: size, height: size, background: palette[idx] }}
-    >
-      {initials}
-    </span>
   );
 }
 
@@ -153,7 +114,8 @@ export default function NavBar() {
   ];
 
   return (
-    <header className="lm-nav" role="banner">
+    <header className={user ? "lm-nav shop-nav" : "lm-nav"} role="banner">
+      {user && <a className="skip-content" href="#main">Skip to content</a>}
       <div className="lm-nav__inner">
         <Brand />
         {user && (
@@ -174,6 +136,7 @@ export default function NavBar() {
         <span className="lm-nav__spacer" />
 
         <div className="lm-nav__actions">
+          {user && <NavLink className="nav-help" to="/help" aria-label="Help" title="Help"><i className="bi bi-question-circle" /></NavLink>}
           <ThemeToggle />
           {user ? (
             <UserMenu user={user} onLogout={onLogout} />
