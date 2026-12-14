@@ -147,7 +147,7 @@ export default function DemoLists() {
                 ))
               ) : <p className="simple-demo-empty">Add the first thing you need, or paste a list from Notes.</p>}
             </>
-          ) : <p className="simple-demo-empty">Give your list a name above to get started.</p>}
+          ) : <p className="simple-demo-empty">Give your list a name below to get started.</p>}
         </section>
         <form className="simple-demo-create" onSubmit={createList}>
           <label htmlFor="demo-list-name">Create a grocery list</label>

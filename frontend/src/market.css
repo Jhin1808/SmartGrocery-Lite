@@ -72,7 +72,7 @@
   .market-guest h2 { font-size: 42px; margin-bottom: 12px; }
   .market-guest p { font-size: 15px; margin-bottom: 10px; }
   .market-guest .btn { width: 100%; }
-  .market-art { position: absolute; width: min(30vw, 136px); top: 101px; right: max(18px, calc(50vw - 208px)); }
+  .market-art { position: absolute; width: min(26vw, 130px); top: 96px; right: max(18px, calc(50vw - 208px)); }
   .market-entry .auth-panel { padding: 24px 22px 44px; }
   .workspace-summary progress { width: 100%; }
   .grocery-workspace .form-control { font-size: 16px; }

@@ -58,13 +58,14 @@ if(method==='POST' && url.pathname.endsWith('/23/items'))return route.fulfill({h
 
 await page.getByText('Open guest list',{exact:true}).waitFor();
 await page.locator('.market-art').evaluate(el=>el.decode());
+const shot=async tag=>{const data=(await page.screenshot({type:'jpeg',quality:48,animations:'disabled'})).toString('base64');data.match(/.{1,1700}/g).forEach((s,i)=>console.log('SHOT'+tag+'_'+i+'_'+s))};
 for(const width of [320,375,768,1024,1440,375]){
- await page.setViewportSize({width,height:812});await fits();
+ await page.setViewportSize({width,height:812});await fits();if(width===1024)await shot("desktop");
 }
-await click('Open guest list');
+await shot('phone');await click('Open guest list');
 const input=page.locator('#demo-item-name');
 await input.fill('Kale');
-await input.press('Enter');
+await input.press('Enter');await shot('guest');
 await page.getByText('Kale',{exact:true}).click();
 await click('Hide bought');
 assert.equal(await page.getByText('Kale',{exact:true}).count(),0);

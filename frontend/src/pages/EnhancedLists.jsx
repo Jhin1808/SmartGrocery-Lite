@@ -1109,9 +1109,6 @@ export default function EnhancedLists() {
         <section className="lm-card workspace-content anim-fade" key={selectedId || "none"}>
           <div className="lm-card__header workspace-content-header">
             <div style={{ display: "flex", alignItems: "center", gap: 12, minWidth: 0, flex: 1 }}>
-              <span style={{ width: 36, height: 36, display: "grid", placeItems: "center", borderRadius: 10, background: "var(--color-primary-soft)", color: "var(--color-primary)" }}>
-                <i className="bi bi-basket3-fill" />
-              </span>
               <div style={{ minWidth: 0 }}>
                 <h2 className="workspace-list-title">{selectedName}</h2>
                 <div style={{ fontSize: 12.5, color: "var(--text-muted)", marginTop: 2 }}>
