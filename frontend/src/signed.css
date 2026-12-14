@@ -195,3 +195,19 @@
 @media (prefers-reduced-motion: reduce) {
   .app-main--nav *, .shop-nav * { transition: none !important; animation: none !important; }
 }
+
+[data-theme="dark"] .app-main--nav .everyday-paper {
+  color: var(--text);
+  --everyday-ink: var(--color-primary);
+  --everyday-muted: var(--text-secondary);
+  --everyday-error: #ffb4a9;
+}
+[data-theme="dark"] .app-main--nav .everyday-page :is(input, select, .everyday-item-options[open] > button) {
+  color: var(--text);
+  background: var(--surface);
+  border-color: var(--border);
+  caret-color: currentColor;
+}
+[data-theme="dark"] .everyday-page :is(.everyday-row-copy span, time, summary, .everyday-quantity, .everyday-batch-note, .everyday-pin-form p, .everyday-add-all) { color: var(--text-secondary); }
+[data-theme="dark"] .everyday-page :is(summary:hover, .everyday-text-button:hover, .everyday-add-all:hover, .everyday-item-options[open] summary) { background: var(--surface-hover); }
+[data-theme="dark"] .everyday-page .everyday-date-due { color: #ffb4a9; }

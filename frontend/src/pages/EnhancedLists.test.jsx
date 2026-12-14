@@ -103,7 +103,7 @@ test("keeps sidebar share action and item count in a non-overlapping trailing gr
 
   const actions = listRow.querySelector(".lm-list__item-actions");
   expect(actions).not.toBeNull();
-  expect(within(actions).getByText("1")).toBeInTheDocument();
+  expect(await within(actions).findByText("1")).toBeInTheDocument();
   expect(within(actions).getByLabelText("Share Groceries")).toBeInTheDocument();
 });
 

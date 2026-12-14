@@ -295,12 +295,12 @@ export default function Recipes() {
     (async () => {
       try {
         const data = await safeGetLists(false);
-        setLists(Array.isArray(data) ? data.filter((l) => !l.hidden) : []);
+        setLists(Array.isArray(data) ? data.filter(l => !l.hidden && (l.owner_id === user?.id || l.role === "editor")) : []);
       } catch {
         // non-fatal; we'll show a "no lists" hint
       }
     })();
-  }, []);
+  }, [user?.id]);
 
   useEffect(() => {
     if (!isDemo()) return;
