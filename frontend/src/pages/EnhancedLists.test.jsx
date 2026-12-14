@@ -182,3 +182,32 @@ test("read-only viewers cannot import groceries", async () => {
   expect(screen.queryByText("Paste list")).not.toBeInTheDocument();
   expect(screen.queryByText("Scan photo")).not.toBeInTheDocument();
 });
+
+test("opens the requested list without loading the first list", async () => {
+  apiSafe.safeGetLists.mockResolvedValue([{ id: 4, name: "First", owner_id: 1 }, { id: 7, name: "Dinner", owner_id: 1 }]);
+  apiSafe.safeGetItems.mockResolvedValue([{ id: 10, name: "Sirloin steak", quantity: 1 }]);
+  render(<EnhancedLists requestedId={7} />);
+  await screen.findByText("Sirloin steak");
+  expect(apiSafe.safeGetItems).toHaveBeenCalledTimes(1);
+  expect(apiSafe.safeGetItems).toHaveBeenCalledWith(7, { strict: true });
+  fireEvent.click(screen.getByText("Sort & filter"));
+  expect(screen.getByRole("option", { name: "Meat (1)" })).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText("Search items"), { target: { value: "coffee" } });
+  fireEvent.click(screen.getByText("Clear filters"));
+  expect(screen.getByText("Sirloin steak")).toBeInTheDocument();
+});
+
+test("does not open a different list for an unavailable link", async () => {
+  apiSafe.safeGetLists.mockResolvedValue([{ id: 4, name: "First", owner_id: 1 }]);
+  render(<EnhancedLists requestedId={7} />);
+  await screen.findByText("List unavailable");
+  expect(apiSafe.safeGetItems).not.toHaveBeenCalled();
+});
+
+test("retries item loads without showing an empty list", async () => {
+  apiSafe.safeGetLists.mockResolvedValue([{ id: 4, name: "Dinner", owner_id: 1 }]);
+  apiSafe.safeGetItems.mockRejectedValueOnce(new Error("Offline")).mockResolvedValue([{ id: 1, name: "Bread", quantity: 1 }]);
+  render(<EnhancedLists />);
+  fireEvent.click(await screen.findByText("Try again"));
+  await screen.findByText("Bread");
+});

@@ -24,14 +24,6 @@ function Avatar({ user, size = 32 }) {
     .slice(0, 2)
     .join("")
     .toUpperCase() || "U";
-  const palette = [
-    "linear-gradient(135deg, #14b8a6, #0f766e)",
-    "linear-gradient(135deg, #f59e0b, #d97706)",
-    "linear-gradient(135deg, #8b5cf6, #6d28d9)",
-    "linear-gradient(135deg, #f43f5e, #be123c)",
-    "linear-gradient(135deg, #0ea5e9, #0369a1)",
-  ];
-  const idx = (label.charCodeAt(0) || 0) % palette.length;
   const sizeClass = size <= 28 ? "lm-avatar--sm" : size >= 64 ? "lm-avatar--lg" : "lm-avatar--md";
 
   if (user?.picture) {
@@ -48,7 +40,7 @@ function Avatar({ user, size = 32 }) {
   return (
     <span
       className={`lm-avatar ${sizeClass}`}
-      style={{ width: size, height: size, background: palette[idx] }}
+      style={{ width: size, height: size, background: "#d6eab9", color: "#143b30" }}
     >
       {initials}
     </span>
@@ -153,7 +145,8 @@ export default function NavBar() {
   ];
 
   return (
-    <header className="lm-nav" role="banner">
+    <header className={user ? "lm-nav shop-nav" : "lm-nav"} role="banner">
+      {user && <a className="skip-content" href="#main">Skip to content</a>}
       <div className="lm-nav__inner">
         <Brand />
         {user && (
@@ -174,6 +167,7 @@ export default function NavBar() {
         <span className="lm-nav__spacer" />
 
         <div className="lm-nav__actions">
+          {user && <NavLink className="nav-help" to="/help" aria-label="Help" title="Help"><i className="bi bi-question-circle" /></NavLink>}
           <ThemeToggle />
           {user ? (
             <UserMenu user={user} onLogout={onLogout} />

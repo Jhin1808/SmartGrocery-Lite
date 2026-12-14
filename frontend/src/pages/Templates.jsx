@@ -431,11 +431,11 @@ export default function Templates() {
   const hasAny = templates.length > 0;
 
   return (
-    <div className="lm-container" style={{ paddingTop: 24, paddingBottom: 60 }}>
+    <div className="lm-container discover-page">
       <div className="lm-hero">
-        <h1 className="lm-hero__title">List Templates</h1>
+        <h1 className="lm-hero__title">List templates</h1>
         <p className="lm-hero__subtitle">
-          Curated starter lists. Pick one, add it to a new or existing list, and you're off to the races.
+          Choose a starting point for a new list or add items to one you already use.
         </p>
       </div>
 
@@ -509,7 +509,10 @@ export default function Templates() {
         <div className="lm-empty" style={{ padding: "32px 12px" }}>
           <div className="lm-empty__art"><i className="bi bi-search" /></div>
           <h3 className="lm-empty__title">No templates match your filters</h3>
-          <p className="lm-empty__desc">Try clearing the search or picking a different category.</p>
+          <p className="lm-empty__desc">Try a different search or category.</p>
+          {(search || activeCategory) && <button type="button" className="btn btn-outline" onClick={() => {
+            setSearch(""); setDebouncedSearch(""); setActiveCategory("");
+          }}>Clear filters</button>}
         </div>
       )}
 

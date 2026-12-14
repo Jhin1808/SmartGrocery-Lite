@@ -201,6 +201,7 @@ export default function ItemTypeahead({
     <div className="lm-typeahead" ref={wrapRef}>
       <input
         ref={inputRef}
+        aria-label="Item name"
         type="text"
         className="form-control"
         value={value || ""}

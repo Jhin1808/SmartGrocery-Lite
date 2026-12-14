@@ -127,7 +127,7 @@ export default function Account() {
     <div className="lm-container profile-page">
       <div className="lm-hero">
         <h1 className="lm-hero__title">Account</h1>
-        <p className="lm-hero__subtitle">Manage your profile, security, and preferences.</p>
+        <p className="lm-hero__subtitle">Update your display name or change your password.</p>
       </div>
 
       <div className="lm-card profile-grid anim-fade" style={{ overflow: "hidden" }}>
@@ -140,7 +140,7 @@ export default function Account() {
         </div>
 
         <div style={{ padding: "16px 24px", borderBottom: "1px solid var(--border)" }}>
-          <div className="lm-tabs" role="tablist">
+          <div className="lm-tabs" role="tablist" aria-label="Account settings">
             <button
               type="button"
               role="tab"
@@ -165,6 +165,7 @@ export default function Account() {
         <div className="lm-card__body">
           {activeTab === "profile" ? (
             <form onSubmit={saveProfile} className="anim-fade">
+              <h2>Profile</h2>
               <div className="account-form-grid">
                 <div className="form-field">
                   <label className="form-label" htmlFor="accName">Display name</label>
@@ -188,7 +189,7 @@ export default function Account() {
                     disabled
                     readOnly
                   />
-                  <span className="form-help">Contact support to change your email.</span>
+                  <span className="form-help">This is the email used to sign in.</span>
                 </div>
 
               </div>
@@ -209,6 +210,7 @@ export default function Account() {
             </form>
           ) : (
             <form onSubmit={savePassword} className="anim-fade">
+              <h2>Change password</h2>
               <div className="lm-alert lm-alert--info" style={{ marginBottom: 20 }}>
                 <i className="bi bi-info-circle lm-alert__icon" />
                 <span>If you signed in with Google and never set a password, you can leave "Current password" empty to create one.</span>

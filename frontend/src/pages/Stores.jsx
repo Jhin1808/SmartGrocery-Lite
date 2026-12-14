@@ -8,14 +8,11 @@ import {
   FEATURE_KROGER,
 } from "../api";
 
-function StatusRow({ krogerConfigured, connected }) {
+function StatusRow({ krogerConfigured, connected, onDisconnect, connecting }) {
   if (!krogerConfigured) {
     return (
       <Alert variant="warning" className="mb-3">
-        <strong>Kroger not configured on the server.</strong> The site owner
-        hasn't set <code>KROGER_CLIENT_ID</code> / <code>KROGER_CLIENT_SECRET</code>{" "}
-        yet. Catalog search and barcode lookups still work via Open Food Facts, but
-        real store prices are disabled.
+        Store lookup is unavailable right now. You can still use your shopping lists.
       </Alert>
     );
   }
@@ -23,28 +20,21 @@ function StatusRow({ krogerConfigured, connected }) {
     return (
       <Alert variant="success" className="mb-3 d-flex align-items-center justify-content-between">
         <div>
-          <strong>Connected to {connected.chain}</strong> — {connected.name}
+          <strong>Connected to {connected.chain}</strong> · {connected.name}
           {connected.address ? <div className="text-muted small">{connected.address}</div> : null}
         </div>
         <Button
           size="sm"
           variant="outline-danger"
-          onClick={async () => {
-            await apiDisconnectStore();
-            window.location.reload();
-          }}
+          disabled={connecting}
+          onClick={onDisconnect}
         >
           Disconnect
         </Button>
       </Alert>
     );
   }
-  return (
-    <Alert variant="info" className="mb-3">
-      No store connected. Connect one below to see real prices, aisle info, and
-      stock at the location you shop at.
-    </Alert>
-  );
+  return null;
 }
 
 function StoreResults({ results, onConnect, connecting }) {
@@ -99,6 +89,7 @@ export default function Stores() {
 
   const loadStatus = async () => {
     setLoadingStatus(true);
+    setError("");
     try {
       const s = await apiKrogerStatus();
       setStatus(s);
@@ -116,13 +107,14 @@ export default function Stores() {
   const onSearch = async (e) => {
     e.preventDefault();
     setError("");
-    if (!zip || !/^[0-9A-Za-z\- ]{3,10}$/.test(zip)) {
+    setResults([]);
+    if (!zip.trim() || !/^[0-9A-Za-z\- ]{3,10}$/.test(zip.trim())) {
       setError("Please enter a valid ZIP or postal code.");
       return;
     }
     setSearching(true);
     try {
-      const rows = await apiStoreSearch({ zip, radius });
+      const rows = await apiStoreSearch({ zip: zip.trim(), radius });
       setResults(rows);
       if (rows.length === 0) {
         setError("No Kroger-family stores found nearby. Try a wider radius.");
@@ -157,48 +149,61 @@ export default function Stores() {
   }
 
   return (
-    <Container className="py-4" style={{ maxWidth: 720 }}>
-      <h2 className="mb-3">Stores</h2>
-      <p className="text-muted">
-        Connect a Kroger-family store to enable real prices, aisle info, and
-        in-store stock on your list items. You can disconnect at any time.
-      </p>
-
+    <Container className="lm-container store-page">
+      <header className="lm-hero">
+        <h1 className="lm-hero__title">Stores</h1>
+        <p className="lm-hero__subtitle">Choose a nearby Kroger family store for local product information.</p>
+      </header>
+      <section className="lm-card store-search">
       {loadingStatus ? (
         <div className="d-flex align-items-center gap-2">
           <Spinner size="sm" /> <span>Loading status...</span>
         </div>
-      ) : (
+      ) : status && (
         <StatusRow
           krogerConfigured={status?.configured}
           connected={status?.connected_store}
+          connecting={connecting}
+          onDisconnect={async () => {
+            setConnecting(true);
+            try {
+              await apiDisconnectStore();
+              await loadStatus();
+            } catch {
+              setError("Couldn’t disconnect the store. Try again.");
+            } finally {
+              setConnecting(false);
+            }
+          }}
         />
       )}
 
       {status?.configured && !status?.connected_store && (
         <Form onSubmit={onSearch} className="mb-3">
-          <Form.Group className="mb-2">
+          <Form.Group controlId="store-postal" className="mb-3">
             <Form.Label>ZIP / Postal code</Form.Label>
             <Form.Control
               type="text"
-              inputMode="numeric"
+              autoComplete="postal-code"
               placeholder="e.g. 94110"
+              disabled={searching || connecting}
               value={zip}
-              onChange={(e) => setZip(e.target.value)}
+              onChange={(e) => { setZip(e.target.value); setResults([]); }}
               maxLength={10}
               required
             />
           </Form.Group>
-          <Form.Group className="mb-2">
+          <Form.Group controlId="store-radius" className="mb-3">
             <Form.Label>Search radius (miles): {radius}</Form.Label>
             <Form.Range
               min={1}
               max={30}
+              disabled={searching || connecting}
               value={radius}
-              onChange={(e) => setRadius(Number(e.target.value))}
+              onChange={(e) => { setRadius(Number(e.target.value)); setResults([]); }}
             />
           </Form.Group>
-          <Button type="submit" disabled={searching}>
+          <Button type="submit" disabled={searching || connecting}>
             {searching ? "Searching..." : "Find stores"}
           </Button>
         </Form>
@@ -207,12 +212,8 @@ export default function Stores() {
       {error && <Alert variant="danger" className="mt-2">{error}</Alert>}
 
       <StoreResults results={results} onConnect={onConnect} connecting={connecting} />
-
-      <hr className="my-4" />
-      <p className="text-muted small mb-0">
-        We use the Kroger Public API (free, official). Only the store you connect
-        can be queried; nothing is shared with third parties.
-      </p>
+      {!status && error && <Button onClick={loadStatus}>Try again</Button>}
+      </section>
     </Container>
   );
 }

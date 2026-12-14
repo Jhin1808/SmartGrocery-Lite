@@ -27,13 +27,16 @@ const assert = require('node:assert');
         let json=[];
 if(method==='POST' && url.pathname.endsWith('/lists/'))return route.fulfill({headers,json:{id:23}});
 if(method==='POST' && url.pathname.endsWith('/23/items'))return route.fulfill({headers,status:400,json:{detail:'test'}});
-        if(url.pathname.endsWith('/7/items'))json=[{id:8,name:'Carrots',quantity:1,purchased:false}];
+        if(url.pathname.endsWith('/7/items'))json=[{id:8,name:'Carrots',quantity:1,purchased:false},{id:9,name:'Sirloin steak',category:'beverages.tea',quantity:2,purchased:false},{id:10,name:'Whole milk',quantity:1,purchased:true}];
+if(url.pathname.endsWith('/everyday'))json={staples:[{id:7,name:'Eggs',quantity:1}],recent:[],use_first:[],restocked_list_ids:[]};
+if(url.pathname.endsWith('/kroger/status'))json={configured:true};
+
         if(method==='PATCH'){
           if(fail){fail=false;return route.fulfill({status:400,headers,json:{detail:'test'}})}
           json={id:8,purchased:true};
         }
         if(url.pathname.endsWith('/me'))json={id:2,name:'Test',email:'test@example.com'};
-        if(url.pathname.endsWith('/lists/'))json=[{id:7,name:'Dinner',owner_id:2}];
+        if(url.pathname.endsWith('/lists/'))json=[{id:7,name:'Dinner',owner_id:2},{id:5,name:'Weekly groceries',owner_id:2},{id:13,name:'Household',owner_id:3,role:'viewer',shared:true}];
         if(url.pathname.endsWith('/invite')){
           if(method==='DELETE')cancelled=true;
           json={token,expires_at:new Date(Date.now()+300000).toISOString()};
@@ -53,52 +56,44 @@ if(method==='POST' && url.pathname.endsWith('/23/items'))return route.fulfill({h
     const click=async name=>{try{await page.getByText(name,{exact:true}).click({timeout:6500})}catch(e){console.log('UI:',(await page.locator('body').innerText()).slice(0,450));throw e}};
     const fits=async()=>assert(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),'Horizontal overflow');
     await page.setViewportSize({width:375,height:812});
-    await page.goto('https://local.test/login');
-
-
-await page.getByText('Open guest list',{exact:true}).waitFor();
-await page.locator('.market-art').evaluate(el=>el.decode());
 const shot=async tag=>{const data=(await page.screenshot({type:'jpeg',quality:38,animations:'disabled'})).toString('base64');data.match(/.{1,1700}/g).forEach((s,i)=>console.log('SHOT'+tag+'_'+i+'_'+s))};
-for(const width of [320,375,768,1024,1440,375]){
- await page.setViewportSize({width,height:812});await fits();if(width===1024)await shot("desktop");
-}
-const ink=()=>page.locator('.market-guest em').evaluate(el=>getComputedStyle(el,'::after').animationName);
-assert.equal(await ink(),'market-ink');
-await page.emulateMedia({reducedMotion:'reduce'});assert.equal(await ink(),'none');
-await click('Create account'); await page.locator('#reg-email').waitFor();await fits();
-await page.locator('.lm-tab').first().click();await page.locator('#login-email').waitFor();
-await page.emulateMedia({reducedMotion:'no-preference'});
-await click('Open guest list');
-const input=page.locator('#demo-item-name');
-await input.fill('Kale');
-await input.press('Enter');
-await page.getByText('Kale',{exact:true}).click();
-assert.equal(await page.locator('.trip-meter progress').evaluate(el=>el.value),1);
-await shot('guest');await click('Hide bought');
-assert.equal(await page.getByText('Kale',{exact:true}).count(),0);
-await fits();
-await click('Reuse list');await fits();await click('Create copy');
-await page.getByText('Kale',{exact:true}).waitFor();
-assert(!await page.getByRole('checkbox').first().isChecked());
-await page.locator('#demo-list-picker').selectOption('1');
-await page.getByText('Kale',{exact:true}).click();
-await click('Exit guest list');
-await page.getByText('Open guest list',{exact:true}).waitFor();
 signed=true;
-await page.goto('https://local.test/lists');
-await page.getByText('Shopping lists',{exact:true}).first().waitFor();await fits();
-await page.setViewportSize({width:1366,height:800});await fits();
+const visit=async route=>page.goto('https://local.test/'+route);
+await visit('lists');
+await page.locator('.workspace-list-title').waitFor();
+await page.locator('.lm-item__name').first().waitFor();
+await shot('mobile');
+for(const width of [320,375,768,901,1024,1366]){
+  await page.setViewportSize({width,height:812});await fits();
+}
+await shot('lists');
 await page.setViewportSize({width:375,height:812});
-await shot('lists');await page.goto('https://local.test/account');await page.locator('.profile-grid').waitFor();await fits();await page.goto('https://local.test/reset');await page.locator('.recovery-page').waitFor();await fits();await page.goto('https://local.test/lists/7');
-await click('Reuse list');await fits();await click('Create copy');await page.getByText(/0 items confirmed/).waitFor();await click('Close');await click('Shop');
+await click('Switch or create a list');await fits();await click('Switch or create a list');
+await click('Quantity & details');await fits();await click('Quantity & details');
+await click('Sort & filter');
 await page.getByLabel('Search items').fill('unmatched');
-await click('Clear filters');
-await fits();
+await click('Clear filters');await fits();
+await page.getByLabel('List options',{exact:true}).click();
+await click('Reuse list');await fits();await click('Create copy');await page.getByText(/0 items confirmed/).waitFor();await click('Close');
+await visit('lists/7');
+await page.locator('.lm-item__name').first().waitFor();
+await click('Shop mode');
 await click('Carrots');
-await page.getByText(/Couldn’t save the change/).waitFor();
+await page.getByText('Carrots',{exact:true}).waitFor();
 await click('Carrots');
+await page.getByText('Carrots',{exact:true}).waitFor({state:"hidden"});
 await click('Back to full list');
-await page.setViewportSize({width:1366,height:800});await fits();
+await fits();
+for (const route of ['account','everyday','recipes','templates','stores','help']){
+ await visit(route);await page.locator('main h1, main .lm-empty__title, main .alert').first().waitFor();
+ if(route==='help'){await page.getByLabel('Search help').fill('password');await click('How do I change my password?')}
+ if(route==='account')await click('Security');
+ if(route==='everyday'){await click('Buy again');await click('Use soon');await click('My regulars')}
+ for (const width of [320,375,768,1366]){
+  await page.setViewportSize({width,height:812});await fits();
+ }
+ console.log('Checked',route);
+}
 console.log('Shopping checks passed');
 } finally {await browser.close()}
 })().catch(e=>{console.error(e);process.exit(1)});

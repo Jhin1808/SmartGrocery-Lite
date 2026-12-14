@@ -311,14 +311,21 @@ export default function Recipes() {
   }, []);
 
   useEffect(() => {
-    if (!user) return;
-    const q = (debounced || "").trim();
+    if (!user || !FEATURE_RECIPES) return;
+    const id = ++reqIdRef.current;
+    const q = query.trim();
+    if (query !== debounced) {
+      setResults([]);
+      setLoading(!!q);
+      setError("");
+      return;
+    }
     if (!q) {
+      setLoading(false);
       setResults([]);
       setError("");
       return;
     }
-    const id = ++reqIdRef.current;
     setLoading(true);
     setError("");
     apiRecipeSearch(mode === "ingredient" ? { ingredient: q } : { q })
@@ -334,7 +341,7 @@ export default function Recipes() {
       .finally(() => {
         if (id === reqIdRef.current) setLoading(false);
       });
-  }, [debounced, mode, user, reqIdRef]);
+  }, [query, debounced, mode, user, reqIdRef]);
 
   const pushToast = (toast) => {
     const id = Date.now() + Math.random();
@@ -370,10 +377,10 @@ export default function Recipes() {
   }
 
   return (
-    <div className="lm-container" style={{ paddingTop: 24, paddingBottom: 60 }}>
+    <div className="lm-container discover-page">
       <div className="lm-hero">
         <h1 className="lm-hero__title">Recipes</h1>
-        <p className="lm-hero__subtitle">Find a recipe and add its ingredients to any list with one tap.</p>
+        <p className="lm-hero__subtitle">Search by dish or ingredient, then add what you need to a shopping list.</p>
       </div>
 
       <div className="lm-card lm-card--elevated">
@@ -402,12 +409,12 @@ export default function Recipes() {
             <div className="lm-recipes-search__input">
               <i className="bi bi-search" />
               <input
-                type="text"
+                type="search"
                 className="form-control"
                 placeholder={mode === "ingredient" ? "e.g. chicken, rice, tomato…" : "e.g. carbonara, stir fry…"}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                autoFocus
+                aria-label="Search recipes"
                 style={{ height: 44, paddingLeft: 38 }}
               />
               {loading && <span className="lm-recipes-search__spinner"><span className="lm-spinner" /></span>}
@@ -436,13 +443,14 @@ export default function Recipes() {
             </div>
           )}
 
-          {query && !loading && !error && results.length === 0 && (
+          {query.trim() && query === debounced && !loading && !error && results.length === 0 && (
             <div className="lm-empty" style={{ padding: "36px 12px" }}>
               <div className="lm-empty__art"><i className="bi bi-search" /></div>
               <h3 className="lm-empty__title">No recipes found</h3>
               <p className="lm-empty__desc">
                 Try a different {mode === "ingredient" ? "ingredient" : "name"} or check your spelling.
               </p>
+              <button type="button" className="btn btn-outline" onClick={() => setQuery("")}>Clear search</button>
             </div>
           )}
 

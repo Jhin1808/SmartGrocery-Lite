@@ -15,6 +15,7 @@ export default function Everyday() {
   const [targetItems, setTargetItems] = useState([]);
   const [targetAttempt, setTargetAttempt] = useState(0);
   const [targetLoading, setTargetLoading] = useState(false);
+  const [search, setSearch] = useState("");
   const [tab, setTab] = useState("staples");
   const [name, setName] = useState("");
   const [quantity, setQuantity] = useState(1);
@@ -86,6 +87,7 @@ export default function Everyday() {
   const missingRegulars = (data?.staples || []).filter((grocery) => !pending(grocery)).length;
 
   function changeView(next) {
+    setSearch("");
     setTab(next); setStatus(""); setActionError("");
   }
 
@@ -108,6 +110,8 @@ export default function Everyday() {
       regularToggle.current?.focus();
     });
   }
+
+  const rows = (data?.[tab] || []).filter(grocery => normalize(grocery.name).includes(normalize(search)));
 
   return (
     <div className="everyday-page">
@@ -153,7 +157,7 @@ export default function Everyday() {
           <section className="everyday-paper" aria-labelledby="everyday-section-title">
             <div className="everyday-section-heading">
               <h2 id="everyday-section-title">{tab === "staples" ? data.staples.length ? "Your regular groceries" : "Start with one grocery" : tab === "recent" ? "Things you’ve bought before" : "Check these dates"}</h2>
-              {tab === "staples" && data.staples.length > 1 && <button className="everyday-add-all" type="button" disabled={!canAdd || missingRegulars === 0} onClick={restock}>
+              {tab === "staples" && !search && data.staples.length > 1 && <button className="everyday-add-all" type="button" disabled={!canAdd || missingRegulars === 0} onClick={restock}>
                 {busyAction === "restock" ? "Adding groceries…" : missingRegulars ? `Add all missing (${missingRegulars})` : "All on your list"}
               </button>}
             </div>
@@ -161,8 +165,13 @@ export default function Everyday() {
             {tab === "use_first" && <p className="everyday-section-note">From all your lists. Dates are the ones you entered.</p>}
             {tab === "recent" && !data.recent.length && <div className="everyday-empty"><p>Nothing here yet. Mark groceries as bought in a shopping list, then find them here next time.</p><Link to="/lists">Go to shopping lists</Link></div>}
             {tab === "use_first" && !data.use_first.length && <div className="everyday-empty"><p>No upcoming dates to check.</p><p>Add expiry dates to groceries you mark as bought. Items dated within the next three days, or earlier, appear here.</p><Link to="/lists">Go to shopping lists</Link></div>}
+            {(data[tab].length > 4 || search) && (
+              <input type="search" aria-label="Find a grocery" placeholder="Find a grocery"
+                value={search} onChange={event => setSearch(event.target.value)} />
+            )}
+            {!rows.length && search && <p role="status">No matches. <button className="everyday-text-button" onClick={() => setSearch("")}>Clear search</button></p>}
             <ul className="everyday-rows">
-              {data[tab].map((grocery) => {
+              {rows.map((grocery) => {
                 const onList = pending(grocery);
                 const adding = busyAction === `add:${grocery.name}`;
                 return <li key={grocery.id}>

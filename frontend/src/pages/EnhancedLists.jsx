@@ -1,6 +1,7 @@
 import QrInvite from "../components/QrInvite";
 import GroceryImport from "../components/GroceryImport";
-import { groupGroceries } from "../groceries";
+import { department, groupGroceries } from "../groceries";
+import RepeatTrip from "../components/RepeatTrip";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../pages/AuthContext";
@@ -19,20 +20,6 @@ import WeightDisplay from "../components/WeightDisplay";
 import PriceDisplay from "../components/PriceDisplay";
 import ItemTypeahead from "../components/ItemTypeahead";
 import BarcodeScanner from "../components/BarcodeScanner";
-
-const CAT_FILTERS = [
-  { key: "dairy",     label: "Dairy" },
-  { key: "produce",   label: "Produce" },
-  { key: "meat",      label: "Meat" },
-  { key: "seafood",   label: "Seafood" },
-  { key: "bakery",    label: "Bakery" },
-  { key: "frozen",    label: "Frozen" },
-  { key: "beverages", label: "Beverages" },
-  { key: "snacks",    label: "Snacks" },
-  { key: "condiments",label: "Condiments" },
-  { key: "eggs",      label: "Eggs" },
-  { key: "pantry",    label: "Pantry" },
-];
 
 const EMPTY_DRAFT = {
   name: "", quantity: 1, expiry: "", description: "",
@@ -71,12 +58,12 @@ const daysUntil = (s) => {
   if (!d) return null;
   const today = new Date();
   today.setHours(0, 0, 0, 0);
-  return Math.ceil((d - today) / (1000 * 60 * 60 * 24));
+  return Math.round((d - today) / (1000 * 60 * 60 * 24));
 };
 
 const ExpiryPill = ({ expiry }) => {
   const n = daysUntil(expiry);
-  if (n === null) return <span className="lm-badge">No expiry</span>;
+  if (n === null) return null;
   if (n < 0) return <span className="lm-badge lm-badge--danger">Expired</span>;
   if (n === 0) return <span className="lm-badge lm-badge--warning">Today</span>;
   if (n <= 3) return <span className="lm-badge lm-badge--warning">In {n}d</span>;
@@ -447,7 +434,7 @@ function DemoBanner() {
   );
 }
 
-export default function EnhancedLists() {
+export default function EnhancedLists({ requestedId, onNavigate }) {
   const { user: me } = useAuth();
 
   const [lists, setLists] = useState([]);
@@ -459,7 +446,18 @@ export default function EnhancedLists() {
   const toggleSortDir = () => setListSort((s) => ({ ...s, dir: s.dir === "asc" ? "desc" : "asc" }));
 
   const [itemsByList, setItemsByList] = useState({});
-  const [loadingItems, setLoadingItems] = useState(new Set());
+  const [loadError, setLoadError] = useState(false);
+  const [itemError, setItemError] = useState(false);
+  const [revision, setRevision] = useState(0);
+  const [fetching, setFetching] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const [clearing, setClearing] = useState(false);
+  const [confirmClear, setConfirmClear] = useState(false);
+  const [status, setStatus] = useState("all");
+  const [toolsOpen, setToolsOpen] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const pendingChecks = useRef(new Set());
+  const listRequest = useRef(0);
   const [newListName, setNewListName] = useState("");
   const [creating, setCreating] = useState(false);
   const [drafts, setDrafts] = useState({});
@@ -498,9 +496,9 @@ export default function EnhancedLists() {
       return new Set();
     }
   });
-  const saveRemoved = (nextSet) => {
-    setRemovedIds(nextSet);
-    try { localStorage.setItem("sg-removed-lists", JSON.stringify(Array.from(nextSet))); } catch {}
+  const restoreLists = () => {
+    setRemovedIds(new Set());
+    try { localStorage.removeItem("sg-removed-lists"); } catch {}
   };
 
   const selectedList = (Array.isArray(lists) ? lists : []).find((l) => l.id === selectedId) || null;
@@ -508,60 +506,52 @@ export default function EnhancedLists() {
   const myRole = selectedList?.role || (isOwner ? "owner" : selectedList?.shared ? "viewer" : "owner");
   const canEdit = isOwner || myRole === "editor";
 
-  const listFilter = listQuery.toLowerCase();
+  const listFilter = listQuery.trim().toLowerCase();
   const visibleLists = useMemo(() => {
     const safeLists = Array.isArray(lists) ? lists : [];
     const base = (showHidden ? safeLists : safeLists.filter((l) => !l.hidden)).filter((l) => !removedIds.has(l.id));
     const filtered = base.filter((l) => l.name.toLowerCase().includes(listFilter));
     const dir = listSort.dir === "asc" ? 1 : -1;
-    const tItems = (id) => itemsByList[id]?.length ?? 0;
-    const pItems = (id) => (itemsByList[id]?.filter((i) => !i.purchased).length ?? 0);
     return [...filtered].sort((a, b) => {
       if (listSort.key === "name") return a.name.localeCompare(b.name) * dir;
       if (listSort.key === "created") return (a.id - b.id) * dir;
-      if (listSort.key === "items") return (tItems(a.id) - tItems(b.id)) * dir;
-      if (listSort.key === "pending") return (pItems(a.id) - pItems(b.id)) * dir;
       return 0;
     });
-  }, [lists, listFilter, listSort, showHidden, itemsByList, removedIds]);
+  }, [lists, listFilter, listSort, showHidden, removedIds]);
 
   const viewItems = useMemo(() => {
     if (!selectedId) return [];
     const items = Array.isArray(itemsByList[selectedId]) ? itemsByList[selectedId] : [];
-    const filterText = (filters[selectedId] || "").toLowerCase();
+    const filterText = (filters[selectedId] || "").trim().toLowerCase();
     const s = sortBy[selectedId] || { key: "name", dir: "asc" };
     let filtered = items.filter((it) => it.name.toLowerCase().includes(filterText));
-    if (categoryFilter) {
-      filtered = filtered.filter((it) => {
-        const cat = it.category || "";
-        return cat === categoryFilter || cat.split(".")[0] === categoryFilter;
-      });
-    }
+    if (categoryFilter) filtered = filtered.filter(it => department(it)[0] === categoryFilter);
+    if (status === "needed") filtered = filtered.filter(it => !it.purchased);
+    if (status === "bought") filtered = filtered.filter(it => it.purchased);
+    if (status === "fresh") filtered = filtered.filter(it => (daysUntil(it.expiry) ?? 0) >= 0);
+    if (status === "expired") filtered = filtered.filter(it => daysUntil(it.expiry) < 0);
+    if (status === "soon") filtered = filtered.filter(it => {
+      const days = daysUntil(it.expiry);
+      return days !== null && days >= 0 && days <= 3;
+    });
     if (shoppingMode && hidePurchased) filtered = filtered.filter((i) => !i.purchased);
     const dir = s.dir === "asc" ? 1 : -1;
     return [...filtered].sort((a, b) => {
       if (s.key === "name") return a.name.localeCompare(b.name) * dir;
       if (s.key === "quantity") return (a.quantity - b.quantity) * dir;
       if (s.key === "expiry") {
+        if (!a.expiry || !b.expiry) return Number(!a.expiry) - Number(!b.expiry);
         const da = parseDate(a.expiry)?.getTime() ?? Number.POSITIVE_INFINITY;
         const db = parseDate(b.expiry)?.getTime() ?? Number.POSITIVE_INFINITY;
         return (da - db) * dir;
       }
       return 0;
     });
-  }, [selectedId, itemsByList, filters, sortBy, shoppingMode, hidePurchased, categoryFilter]);
+  }, [selectedId, itemsByList, filters, sortBy, shoppingMode, hidePurchased, categoryFilter, status]);
 
-  const loading = selectedId && loadingItems.has(selectedId);
+  const loading = fetching || (selectedId && !itemsByList[selectedId] && !itemError);
   const totalItems = (id) => itemsByList[id]?.length ?? 0;
   const pendingItems = (id) => (itemsByList[id]?.filter((i) => !i.purchased).length ?? 0);
-  const viewItemsCount = (items, cat) => {
-    const arr = Array.isArray(items) ? items : [];
-    if (!cat) return arr.length;
-    return arr.filter((it) => {
-      const c = it.category || "";
-      return c === cat || c.split(".")[0] === cat;
-    }).length;
-  };
   const selectedItems = itemsByList[selectedId] || [];
   const purchasedCount = selectedItems.filter((item) => item.purchased).length;
   const expiringSoonCount = selectedItems.filter((item) => {
@@ -569,25 +559,34 @@ export default function EnhancedLists() {
     return days !== null && days >= 0 && days <= 3;
   }).length;
   const shoppingProgress = selectedItems.length ? purchasedCount / selectedItems.length * 100 : 0;
+  const setFilter = (listId, v) => setFilters((f) => ({ ...f, [listId]: v }));
+  const resetFilters = () => {
+    setFilter(selectedId, "");
+    setStatus("all");
+    setCategoryFilter(null);
+  };
+  const filtered = !!(filters[selectedId] || categoryFilter || status !== "all");
   const selectList = (id) => {
+    setListPickerOpen(false);
+    if (id === selectedId) return;
     setSelectedId(id);
     setCategoryFilter(null);
-    setListPickerOpen(false);
+    setStatus("all");
+    setFilter(id, "");
+    setItemError(false);
+    setToolsOpen(false);
+    setFiltersOpen(false);
+    setShowDetails(false);
+    setShoppingMode(false);
+    onNavigate?.(id);
   };
-
-  const setFilter = (listId, v) => setFilters((f) => ({ ...f, [listId]: v }));
-  const toggleSort = (listId, key) => {
-    setSortBy((s) => {
-      const curr = s[listId] || { key: "name", dir: "asc" };
-      const dir = curr.key === key ? (curr.dir === "asc" ? "desc" : "asc") : "asc";
-      return { ...s, [listId]: { key, dir } };
-    });
+  const changeMode = () => {
+    resetFilters();
+    setFiltersOpen(false);
+    setToolsOpen(false);
+    setShoppingMode(v => !v);
   };
-  const sortIndicator = (listId, key) => {
-    const s = sortBy[listId];
-    if (!s || s.key !== key) return "";
-    return s.dir === "asc" ? " ▲" : " ▼";
-  };
+  const currentSort = sortBy[selectedId] || { key: "name", dir: "asc" };
   const updateDraft = (listId, patch) =>
     setDrafts((d) => ({ ...d, [listId]: { ...EMPTY_DRAFT, ...(d[listId] || {}), ...patch } }));
 
@@ -610,19 +609,23 @@ export default function EnhancedLists() {
   const dismissToast = (id) => setToasts((t) => t.filter((x) => x.id !== id));
 
   const refreshAll = async () => {
+    const request = ++listRequest.current;
+    setLoadError(false);
+    setIsLoading(true);
     try {
-      const data = await safeGetLists(showHidden);
-      const arr = Array.isArray(data) ? data : [];
-      setLists(arr);
-      setSelectedId((prev) => prev ?? (arr[0]?.id || null));
-      if (arr[0] && !itemsByList[arr[0].id]) {
-        const items = await safeGetItems(arr[0].id);
-        setItemsByList((m) => ({ ...m, [arr[0].id]: Array.isArray(items) ? items : [] }));
-      }
-    } catch (e) {
-      pushToast({ message: e.message || "Failed to load lists", variant: "danger" });
+      const data = await safeGetLists(showHidden, { strict: true });
+      if (request !== listRequest.current) return;
+      const available = data.filter(list => !removedIds.has(list.id));
+      setLists(data);
+      setSelectedId(prev => {
+        if (available.some(list => list.id === prev)) return prev;
+        if (requestedId !== undefined) return available.find(list => list.id === requestedId)?.id ?? null;
+        return available[0]?.id ?? null;
+      });
+    } catch {
+      if (request === listRequest.current) setLoadError(true);
     } finally {
-      setIsLoading(false);
+      if (request === listRequest.current) setIsLoading(false);
     }
   };
 
@@ -639,20 +642,19 @@ export default function EnhancedLists() {
   }, [showHidden]);
 
   useEffect(() => {
-    const loadItems = async () => {
-      if (!selectedId || itemsByList[selectedId]) return;
-      try {
-        setLoadingItems((s) => new Set(s).add(selectedId));
-        const items = await safeGetItems(selectedId);
-        setItemsByList((m) => ({ ...m, [selectedId]: Array.isArray(items) ? items : [] }));
-      } catch (e) {
-        pushToast({ message: e.message || "Failed to load items", variant: "danger" });
-      } finally {
-        setLoadingItems((s) => { const n = new Set(s); n.delete(selectedId); return n; });
-      }
-    };
-    loadItems();
-  }, [selectedId, itemsByList]);
+    if (!selectedId) return;
+    let current = true;
+    setFetching(true);
+    setItemError(false);
+    safeGetItems(selectedId, { strict: true }).then(items => {
+      if (current) setItemsByList(m => ({ ...m, [selectedId]: items }));
+    }).catch(() => {
+      if (current) setItemError(true);
+    }).finally(() => {
+      if (current) setFetching(false);
+    });
+    return () => { current = false; };
+  }, [selectedId, revision]);
 
   const onCreateList = async (e) => {
     e.preventDefault();
@@ -665,15 +667,11 @@ export default function EnhancedLists() {
         ? { hidden: false, owner_id: me?.id, name: nm, ...created }
         : null;
       setNewListName("");
-      const data = await safeGetLists(showHidden);
-      const refreshed = Array.isArray(data) ? data : [];
-      const nextLists = createdList && !refreshed.some((list) => list.id === createdList.id)
-        ? [createdList, ...refreshed]
-        : refreshed;
-      setLists(nextLists);
+      if (!createdList) throw new Error("Couldn't create list");
+      setLists(prev => [createdList, ...prev.filter(list => list.id !== createdList.id)]);
       setListQuery("");
       if (createdList?.id) {
-        setSelectedId(createdList.id);
+        selectList(createdList.id);
         setItemsByList((m) => ({ ...m, [createdList.id]: m[createdList.id] || [] }));
       }
       pushToast({ message: `Created "${created?.name || nm}"`, variant: "success" });
@@ -686,11 +684,18 @@ export default function EnhancedLists() {
 
   const submitItem = async (e) => {
     e.preventDefault();
-    if (!selectedId) return;
+    if (!selectedId || !canEdit || adding) return;
+    const field = e.currentTarget.querySelector("input");
     const draft = drafts[selectedId] || {};
     const nm = (draft.name || "").trim();
     if (!nm) return;
+    if (!Number.isInteger(Number(draft.quantity ?? 1)) || Number(draft.quantity ?? 1) < 1) {
+      setShowDetails(true);
+      pushToast({ message: "Enter a whole quantity of at least 1.", variant: "danger" });
+      return;
+    }
     try {
+      setAdding(true);
       const payload = {
         name: nm,
         quantity: Number(draft.quantity || 1),
@@ -709,10 +714,16 @@ export default function EnhancedLists() {
       };
       const item = await safeAddItem(selectedId, payload);
       setItemsByList((m) => ({ ...m, [selectedId]: [item, ...(m[selectedId] || [])] }));
-      setDrafts((d) => ({ ...d, [selectedId]: { ...EMPTY_DRAFT } }));
-      setShowDetails(false);
+      setDrafts(d => d[selectedId] === draft ? { ...d, [selectedId]: { ...EMPTY_DRAFT } } : d);
+      resetFilters();
+      if (field?.isConnected) {
+        setShowDetails(false);
+        field.focus();
+      }
     } catch (e) {
       pushToast({ message: e.message || "Couldn't add item", variant: "danger" });
+    } finally {
+      setAdding(false);
     }
   };
 
@@ -742,7 +753,11 @@ export default function EnhancedLists() {
   const updateEditDraft = (id, patch) => setEditDrafts((d) => ({ ...d, [id]: { ...(d[id] || {}), ...patch } }));
   const saveEdit = async (id) => {
     const draft = editDrafts[id];
-    const patch = { name: draft.name, quantity: Number(draft.quantity), expiry: draft.expiry ? draft.expiry : null, description: typeof draft.description === "string" ? draft.description : undefined };
+    if (!draft.name.trim() || !Number.isInteger(Number(draft.quantity)) || Number(draft.quantity) < 1) {
+      pushToast({ message: "Enter a name and a whole quantity of at least 1.", variant: "danger" });
+      return;
+    }
+    const patch = { name: draft.name.trim(), quantity: Number(draft.quantity), expiry: draft.expiry ? draft.expiry : null, description: typeof draft.description === "string" ? draft.description : undefined };
     try {
       const updated = await safeUpdateItem(id, patch);
       setItemsByList((m) => ({ ...m, [selectedId]: (m[selectedId] || []).map((x) => (x.id === id ? updated : x)) }));
@@ -766,8 +781,7 @@ export default function EnhancedLists() {
     }
     try {
       await safeRenameList(selectedId, newName);
-      const data = await safeGetLists(showHidden);
-      setLists(Array.isArray(data) ? data : []);
+      setLists(prev => prev.map(list => list.id === selectedId ? { ...list, name: newName } : list));
       pushToast({ message: "List renamed", variant: "success" });
       setRenameOpen(false);
     } catch (e) {
@@ -781,9 +795,8 @@ export default function EnhancedLists() {
     try {
       await safeDeleteList(selectedId);
       pushToast({ message: "List deleted", variant: "success" });
-      setSelectedId(null);
-      const data = await safeGetLists(showHidden);
-      setLists(Array.isArray(data) ? data : []);
+      setLists(prev => prev.filter(list => list.id !== selectedId));
+      selectList(visibleLists.find(list => list.id !== selectedId)?.id ?? null);
     } catch (e) { pushToast({ message: e.message || "Couldn't delete list", variant: "danger" }); }
   };
 
@@ -794,47 +807,52 @@ export default function EnhancedLists() {
       if (!sel) return;
       if (sel.hidden) { await safeUnhideList(selectedId); pushToast({ message: "List unhidden", variant: "success" }); }
       else { await safeHideList(selectedId); pushToast({ message: "List hidden", variant: "success" }); }
-      const data = await safeGetLists(showHidden);
-      setLists(Array.isArray(data) ? data : []);
+      setLists(prev => prev.map(list => list.id === selectedId ? { ...list, hidden: !sel.hidden } : list));
+      if (!sel.hidden && !showHidden) selectList(null);
     } catch (e) { pushToast({ message: e.message || "Action failed", variant: "danger" }); }
   };
 
-  const removeFromMyLists = async () => {
-    if (!selectedId || isOwner) return;
-    const next = new Set(removedIds); next.add(selectedId); saveRemoved(next);
-    setLists((arr) => (Array.isArray(arr) ? arr : []).filter((l) => l.id !== selectedId));
-    pushToast({ message: "Removed from your lists", variant: "success" });
-    setSelectedId(null);
+  const togglePurchased = async (item, undo = false) => {
+    if (!canEdit || clearing || pendingChecks.current.has(item.id)) return;
+    const prev = !!item.purchased;
+    const merge = patch => setItemsByList(m => ({
+      ...m,
+      [selectedId]: (m[selectedId] || []).map(x => x.id === item.id ? { ...x, ...patch } : x),
+    }));
+    pendingChecks.current.add(item.id);
+    merge({ purchased: !prev });
+    try {
+      const saved = await safeUpdateItem(item.id, { purchased: !prev });
+      merge({ purchased: saved.purchased });
+      if (!undo) pushToast({
+        message: prev ? "Marked as still needed" : "Checked off " + item.name,
+        action: { label: "Undo", onClick: () => togglePurchased({ ...item, purchased: !prev }, true) },
+      });
+    } catch (err) {
+      merge({ purchased: prev });
+      pushToast({ message: err.message || "Couldn't update", variant: "danger" });
+    } finally {
+      pendingChecks.current.delete(item.id);
+    }
   };
 
-  const togglePurchased = async (item) => {
-    if (!canEdit) return;
-    const prev = !!item.purchased;
-    setItemsByList((m) => ({ ...m, [selectedId]: (m[selectedId] || []).map((x) => (x.id === item.id ? { ...x, purchased: !prev } : x)) }));
-    pushToast({
-      message: prev ? "Marked as still needed" : `Got "${item.name}"`,
-      variant: "success",
-      action: {
-        label: "Undo",
-        onClick: async () => {
-          try {
-            const updated = await safeUpdateItem(item.id, { purchased: prev });
-            setItemsByList((m) => ({
-              ...m,
-              [selectedId]: (m[selectedId] || []).map((x) => (x.id === item.id ? updated : x)),
-            }));
-          } catch (e) {
-            pushToast({ message: e.message || "Failed to revert", variant: "danger" });
-          }
-        },
-      },
-    });
+  const clearItems = async () => {
+    setConfirmClear(false);
+    if (!canEdit || clearing || pendingChecks.current.size) return;
+    setClearing(true);
+    const removed = new Set();
     try {
-      const updated = await safeUpdateItem(item.id, { purchased: !prev });
-      setItemsByList((m) => ({ ...m, [selectedId]: (m[selectedId] || []).map((x) => (x.id === item.id ? updated : x)) }));
-    } catch (err) {
-      setItemsByList((m) => ({ ...m, [selectedId]: (m[selectedId] || []).map((x) => (x.id === item.id ? { ...x, purchased: prev } : x)) }));
-      pushToast({ message: err.message || "Couldn't update", variant: "danger" });
+      for (const item of selectedItems) {
+        await safeDeleteItem(item.id);
+        removed.add(item.id);
+      }
+      resetFilters();
+      pushToast({ message: "List cleared" });
+    } catch {
+      pushToast({ message: "Stopped clearing. The remaining items are still listed.", variant: "danger" });
+    } finally {
+      setItemsByList(m => ({ ...m, [selectedId]: m[selectedId].filter(item => !removed.has(item.id)) }));
+      setClearing(false);
     }
   };
 
@@ -847,7 +865,6 @@ export default function EnhancedLists() {
     setShareBusy(true);
     setShareLink("");
     setShareListId(id);
-    setSelectedId(id);
     setShareOpen(true);
     setCopied(false);
     setShareInvites(false);
@@ -954,6 +971,12 @@ export default function EnhancedLists() {
     } catch (e) { pushToast({ message: e.message || "Couldn't revoke", variant: "danger" }); }
   };
 
+  if (loadError) return (
+    <div className="lm-container lm-empty" role="alert">
+      <h1>Couldn’t load your lists</h1>
+      <button className="btn btn-primary" onClick={refreshAll}>Try again</button>
+    </div>
+  );
   if (isLoading) {
     return (
       <div className="lm-container" style={{ paddingTop: 40, paddingBottom: 40, display: "grid", placeItems: "center" }}>
@@ -973,30 +996,23 @@ export default function EnhancedLists() {
   return (
     <div className="lm-container grocery-workspace">
       <DemoBanner />
-      <div className="workspace-heading">
-        <div>
-          <h1>Shopping lists</h1>
-          <Link to="/everyday" className="workspace-everyday-link">Restock your regulars</Link>
-        </div>
-        <img src="/market.svg" width="162" height="75" className="workspace-produce" alt="" />
-      </div>
-
-      <button type="button" className="workspace-list-toggle" aria-expanded={listPickerOpen || !selectedId}
-        aria-controls="workspace-lists" onClick={() => setListPickerOpen((open) => !open)}>
-        <i className="bi bi-list-ul" aria-hidden="true" />
-        <span>{selectedList?.name || "Create your first list"}</span>
-        <i className={`bi ${listPickerOpen ? "bi-chevron-up" : "bi-chevron-down"}`} aria-hidden="true" />
-      </button>
+      <h1 className="visually-hidden">Shopping lists</h1>
+      {selectedId && (
+        <button type="button" className="workspace-list-toggle" aria-expanded={listPickerOpen}
+          aria-controls="workspace-lists" onClick={() => setListPickerOpen(open => !open)}>
+          <i className="bi bi-list-ul" aria-hidden="true" />
+          <span>Switch or create a list</span>
+          <i className={listPickerOpen ? "bi bi-chevron-up" : "bi bi-chevron-down"} aria-hidden="true" />
+        </button>
+      )}
       <div className="workspace-grid">
         <aside id="workspace-lists" aria-label="Your lists"
           className={"lm-card workspace-sidebar" + (listPickerOpen || !selectedId ? " is-open" : "")}>
           <div className="lm-card__header">
-            <span className="eyebrow" style={{ fontSize: 11 }}>
-              <i className="bi bi-folder2-open" style={{ marginRight: 6 }} /> My lists
-            </span>
+            <h2>My lists</h2>
             <span className="lm-badge">{visibleLists.length}</span>
           </div>
-          <div className="lm-card__body" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+          <div className="lm-card__body list-library">
             <form onSubmit={onCreateList} style={{ display: "flex", gap: 8 }}>
               <input
                 type="text"
@@ -1019,43 +1035,16 @@ export default function EnhancedLists() {
                 {creating ? <span className="lm-spinner" /> : <i className="bi bi-plus-lg" />}
               </button>
             </form>
-
-            <div style={{ position: "relative" }}>
-              <input
-                type="text"
-                className="form-control"
-                placeholder="Search lists"
-                aria-label="Search lists"
-                value={listQuery}
-                onChange={(e) => setListQuery(e.target.value)}
-                style={{ height: 38, paddingLeft: 38 }}
-              />
-              <i className="bi bi-search" style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", color: "var(--text-muted)", pointerEvents: "none", fontSize: 14 }} />
-            </div>
-
-            <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-              <select aria-label="Sort lists by" className="form-select" value={listSort.key} onChange={(e) => setSortKey(e.target.value)} style={{ height: 34, fontSize: 12.5, maxWidth: 130, padding: "0 30px 0 12px" }}>
-                <option value="name">Name</option>
-                <option value="created">Created</option>
-                <option value="items">Items</option>
-                <option value="pending">Pending</option>
-              </select>
-              <button type="button" className="btn btn-secondary btn-sm btn-icon" onClick={toggleSortDir} aria-label="Toggle sort direction" style={{ width: 34 }}>
-                <i className={`bi ${listSort.dir === "asc" ? "bi-sort-up" : "bi-sort-down"}`} />
-              </button>
-              <label className="lm-switch" style={{ marginLeft: "auto", fontSize: 12.5 }}>
-                <input type="checkbox" checked={showHidden} onChange={(e) => setShowHidden(e.target.checked)} />
-                <span className="lm-switch__track"><span className="lm-switch__thumb" /></span>
-                <span>Hidden</span>
-              </label>
-            </div>
-
+            {lists.length > 1 && (
+              <input type="search" className="form-control" placeholder="Find a list" aria-label="Search lists"
+                value={listQuery} onChange={e => setListQuery(e.target.value)} />
+            )}
             <div className="workspace-list-scroll">
               {visibleLists.length === 0 ? (
-                <div className="lm-empty" style={{ padding: "36px 12px" }}>
-                  <div className="lm-empty__art"><i className="bi bi-basket" /></div>
-                  <h4 className="lm-empty__title">No lists yet</h4>
-                  <p className="lm-empty__desc">Create your first list using the field above.</p>
+                <div className="rail-empty">
+                  <h3>{listQuery ? "No matching lists" : "No lists yet"}</h3>
+                  {listQuery ? <button className="btn btn-ghost" onClick={() => setListQuery("")}>Clear search</button>
+                    : <p>Give your first list a name above, like “Weekly groceries”.</p>}
                 </div>
               ) : (
                 <div className="lm-list">
@@ -1103,79 +1092,81 @@ export default function EnhancedLists() {
                 </div>
               )}
             </div>
+            <details className="rail-settings">
+              <summary>List preferences</summary>
+              <div>
+                <select aria-label="Sort lists by" className="form-select" value={listSort.key} onChange={e => setSortKey(e.target.value)}>
+                  <option value="name">Name</option><option value="created">Date created</option>
+                </select>
+                <button className="btn btn-secondary" onClick={toggleSortDir} aria-label="Reverse list order">
+                  <i className={listSort.dir === "asc" ? "bi bi-sort-up" : "bi bi-sort-down"} />
+                </button>
+              </div>
+              <label><input type="checkbox" checked={showHidden} onChange={e => setShowHidden(e.target.checked)} /> Show hidden lists</label>
+              {removedIds.size > 0 && <button className="btn btn-outline" onClick={restoreLists}>Restore removed lists</button>}
+            </details>
+            <Link to="/everyday" className="rail-restock"><i className="bi bi-arrow-repeat" /> Restock regulars</Link>
           </div>
         </aside>
 
-        <section className="lm-card workspace-content anim-fade" key={selectedId || "none"}>
-          <div className="lm-card__header workspace-content-header">
-            <div style={{ display: "flex", alignItems: "center", gap: 12, minWidth: 0, flex: 1 }}>
-              <div style={{ minWidth: 0 }}>
+        <section className={"lm-card workspace-content anim-fade" + (!selectedId && requestedId === undefined ? " trip-blank" : "")} key={selectedId || "none"}>
+          {selectedList && (
+            <header className="trip-heading">
+              <div>
                 <h2 className="workspace-list-title">{selectedName}</h2>
-                <div style={{ fontSize: 12.5, color: "var(--text-muted)", marginTop: 2 }}>
-                  {selectedId ? (
-                    <>
-                      {totalItems(selectedId)} items
-                      {!isOwner && <> · Shared with you</>}
-                      {selectedList?.shared && isOwner && <> · Shared</>}
-                    </>
-                  ) : "Pick a list to see what's inside"}
-                </div>
+                <p>{isOwner ? selectedList.shared ? "Shared list" : "Personal list" : canEdit ? "Shared with you · Can edit" : "Shared with you · View only"}</p>
               </div>
-            </div>
-
-            <div className="workspace-list-actions">
-
-              <button
-                type="button"
-                onClick={() => setShoppingMode((v) => !v)}
-                className={"btn btn-sm " + (shoppingMode ? "btn-primary" : "btn-outline")}
-                aria-pressed={shoppingMode}
-                disabled={!selectedId}
-                title={shoppingMode ? "Exit shop mode" : "Enter shop mode"}
-              >
-                <i className={`bi ${shoppingMode ? "bi-bag-check-fill" : "bi-bag"}`} />
-                {shoppingMode ? "Shopping" : "Shop mode"}
-              </button>
-
-              {selectedId && !loading && isOwner && (
-                <>
-                  <IconBtn icon="bi-pencil" label="Rename" onClick={openRename} />
-                  <IconBtn icon="bi-people" label="Share" onClick={() => openShare(selectedId)} />
-                  <IconBtn icon="bi-trash3" label="Delete list" onClick={() => setConfirmDelList(true)} danger />
-                </>
+              <div className="trip-actions">
+                <button type="button" className="btn btn-primary" onClick={changeMode}
+                  aria-pressed={shoppingMode} disabled={loading || itemError || clearing}>
+                  <i className="bi bi-basket2" /> {shoppingMode ? "Exit shop mode" : "Shop mode"}
+                </button>
+                {isOwner && <button className="btn btn-outline" onClick={() => openShare(selectedId)}>
+                  <i className="bi bi-people" /> Share
+                </button>}
+                <button className="btn btn-secondary" aria-label="List options" title="List options"
+                  aria-expanded={toolsOpen} onClick={() => setToolsOpen(v => !v)}><i className="bi bi-three-dots" /></button>
+              </div>
+            </header>
+          )}
+          {selectedList && toolsOpen && (
+            <div className="trip-tools">
+              <button className="btn btn-secondary" disabled={loading || clearing || adding}
+                onClick={() => setRevision(v => v + 1)}><i className="bi bi-arrow-clockwise" /> Refresh items</button>
+              {isOwner ? <button className="btn btn-secondary" onClick={openRename}><i className="bi bi-pencil" /> Rename</button>
+                : <button className="btn btn-secondary" onClick={toggleHiddenSelected}>{selectedList.hidden ? "Unhide list" : "Hide list"}</button>}
+              {!!selectedItems.length && !itemError && !loading && (
+                <RepeatTrip key={selectedId} name={selectedName} items={selectedItems} disabled={clearing || adding} />
               )}
-
-              {selectedId && !loading && !isOwner && (
-                <>
-                  <label className="lm-switch" style={{ fontSize: 12.5 }}>
-                    <input type="checkbox" checked={!!selectedList?.hidden} onChange={toggleHiddenSelected} />
-                    <span className="lm-switch__track"><span className="lm-switch__thumb" /></span>
-                    <span>Hidden</span>
-                  </label>
-                  <button type="button" className="btn btn-ghost-danger btn-sm" onClick={removeFromMyLists}>
-                    <i className="bi bi-x-circle" /> Remove
-                  </button>
-                </>
+              {canEdit && !!selectedItems.length && !itemError && !loading && (
+                <button className="btn btn-ghost-danger" onClick={() => setConfirmClear(true)} disabled={clearing || adding}>Clear all items</button>
               )}
+              {isOwner && <button className="btn btn-ghost-danger" disabled={clearing} onClick={() => setConfirmDelList(true)}>Delete list</button>}
             </div>
-          </div>
-
-          {selectedId && !loading && (
-            <div className="workspace-summary" aria-label="List summary">
-              {totalItems(selectedId) > 0 && <progress aria-label="Groceries purchased" value={purchasedCount} max={totalItems(selectedId)} />}
-              <span><i className="bi bi-basket2" aria-hidden="true" /><strong>{pendingItems(selectedId)}</strong> to buy</span>
-              <span><i className="bi bi-check2-circle" aria-hidden="true" /><strong>{purchasedCount}</strong> purchased</span>
-              {expiringSoonCount > 0 && <span className="workspace-expiring"><i className="bi bi-clock" aria-hidden="true" />{expiringSoonCount} expiring soon</span>}
+          )}
+          {!shoppingMode && !!selectedItems.length && !loading && !itemError && (
+            <div className="trip-counts">
+              <span><strong>{pendingItems(selectedId)}</strong> to buy</span>
+              <progress aria-label="Groceries purchased" value={purchasedCount} max={selectedItems.length} />
+              <span>{purchasedCount} bought</span>
             </div>
           )}
           <div className="lm-card__body workspace-content-body">
             {!selectedId ? (
-              <div className="lm-empty">
-                <div className="lm-empty__art"><i className="bi bi-arrow-left-circle" /></div>
-                <h3 className="lm-empty__title">Choose a list</h3>
-                <p className="lm-empty__desc">Choose a list or create one to start adding groceries.</p>
+              <div className="lm-empty trip-start">
+                <img width="180" src="/market.svg" alt="" />
+                <h2>{requestedId !== undefined ? "List unavailable" : "Ready for a grocery run?"}</h2>
+                <p>{requestedId !== undefined ? "Check your access or choose another list." : "Choose a list or create one to start shopping."}</p>
               </div>
+            ) : itemError ? (
+              <div role="alert" className="lm-empty">
+                <h3>Couldn’t load these items</h3>
+                <button className="btn btn-primary" onClick={() => setRevision(v => v + 1)}>Try again</button>
+              </div>
+            ) : loading || clearing ? (
+              <p role="status">{clearing ? "Clearing items…" : "Loading items…"}</p>
             ) : (
+              <>
               <>
                 {shoppingMode && (
                   <div style={{ padding: 16, background: "var(--color-primary-soft)", borderRadius: "var(--radius-md)", border: "1px solid color-mix(in srgb, var(--color-primary) 20%, transparent)" }}>
@@ -1193,92 +1184,43 @@ export default function EnhancedLists() {
                     </div>
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                       <label className="form-check" style={{ fontSize: 13 }}>
-                        <input type="checkbox" className="form-check-input" checked={hidePurchased} onChange={(e) => setHidePurchased(e.target.checked)} />
+                        <input type="checkbox" className="form-check-input" checked={hidePurchased} onChange={e => { setHidePurchased(e.target.checked); if (status === "bought") setStatus("all"); }} />
                         <span>Hide purchased</span>
                       </label>
-                      <button type="button" className="btn btn-ghost btn-sm" onClick={() => setShoppingMode(false)}>
-                        Exit shopping
-                      </button>
+                      <button type="button" className="btn btn-ghost btn-sm" onClick={changeMode}>Back to full list</button>
                     </div>
                   </div>
                 )}
 
                 {!shoppingMode && canEdit && (
-                  <GroceryImport key={selectedId} existing={selectedItems} onAdd={async row => {
-                    const item = await safeAddItem(selectedId, row);
-                    setItemsByList(m => ({ ...m, [selectedId]: [...(m[selectedId] || []), item] }));
-                  }} />
-                )}
-                {!shoppingMode && (
-                  <form onSubmit={submitItem} className="workspace-add">
-                    <div className="workspace-add-grid">
-                      <div style={{ position: "relative" }}>
-                        <ItemTypeahead
-                          value={drafts[selectedId]?.name ?? ""}
-                          onChange={(v) => updateDraft(selectedId, { name: v })}
-                          onPick={applyProductToDraft}
-                          disabled={!canEdit}
-                          placeholder="Add an item or search the catalog…"
-                        />
-                      </div>
-                      <input
-                        type="number"
-                        min="1"
-                        className="form-control"
-                        placeholder="Qty"
-                        aria-label="Item quantity"
-                        value={drafts[selectedId]?.quantity ?? 1}
-                        onChange={(e) => updateDraft(selectedId, { quantity: e.target.value })}
-                        disabled={!canEdit}
-                        style={{ height: 40, textAlign: "center" }}
+                  <form onSubmit={submitItem} className="trip-add">
+                    <div className="trip-entry">
+                      <ItemTypeahead
+                        value={drafts[selectedId]?.name ?? ""}
+                        onChange={v => updateDraft(selectedId, { name: v })}
+                        onPick={applyProductToDraft}
+                        placeholder="Add a grocery item"
                       />
-                      <input
-                        type="date"
-                        className="form-control"
-                        aria-label="Item expiry date"
-                        value={drafts[selectedId]?.expiry ?? ""}
-                        onChange={(e) => updateDraft(selectedId, { expiry: e.target.value })}
-                        disabled={!canEdit}
-                        style={{ height: 40 }}
-                      />
-                      <div style={{ display: "flex", gap: 6 }}>
-                        {FEATURE_CATALOG && (
-                          <button
-                            type="button"
-                            className="btn btn-secondary btn-icon"
-                            onClick={() => setScannerOpen(true)}
-                            disabled={!canEdit}
-                            aria-label="Scan barcode"
-                            title="Scan barcode"
-                            style={{ width: 40, height: 40 }}
-                          >
-                            <i className="bi bi-upc-scan" />
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          className={"btn btn-icon" + (showDetails ? "btn-primary" : "btn-secondary")}
-                          onClick={() => setShowDetails((v) => !v)}
-                          disabled={!canEdit}
-                          aria-label="Toggle item details"
-                          title="Details"
-                          style={{ width: 40, height: 40 }}
-                        >
-                          <i className={`bi ${showDetails ? "bi-chevron-up" : "bi-three-dots"}`} />
-                        </button>
-                        <button
-                          type="submit"
-                          className="btn btn-primary"
-                          disabled={!canEdit || !(drafts[selectedId]?.name || "").trim()}
-                          style={{ height: 40 }}
-                        >
-                          <i className="bi bi-plus-lg" /> Add
-                        </button>
-                      </div>
+                      <button type="submit" className="btn btn-primary" disabled={adding || !drafts[selectedId]?.name?.trim()}>
+                        <i className="bi bi-plus-lg" /> {adding ? "Adding" : "Add"}
+                      </button>
                     </div>
-
+                    <div className="entry-extras">
+                      <button type="button" aria-expanded={showDetails} onClick={() => setShowDetails(v => !v)}>
+                        <i className="bi bi-sliders" /> Quantity & details
+                      </button>
+                      {FEATURE_CATALOG && <button type="button" onClick={() => setScannerOpen(true)}><i className="bi bi-upc-scan" /> Scan barcode</button>}
+                    </div>
                     {showDetails && (
                       <div className="lm-add-details">
+                        <div className="trip-fields">
+                          <label>Quantity<input type="number" min="1" required className="form-control" aria-label="Item quantity"
+                            value={drafts[selectedId]?.quantity ?? 1} onChange={e => updateDraft(selectedId, { quantity: e.target.value })} /></label>
+                          <label>Expiry date<input type="date" className="form-control" aria-label="Item expiry date"
+                            value={drafts[selectedId]?.expiry ?? ""} onChange={e => updateDraft(selectedId, { expiry: e.target.value })} /></label>
+                          <label>Note<input className="form-control" placeholder="Size or substitution" maxLength={240}
+                            value={drafts[selectedId]?.description ?? ""} onChange={e => updateDraft(selectedId, { description: e.target.value })} /></label>
+                        </div>
                         <div className="lm-add-details__row">
                           {drafts[selectedId]?.product_image_url && (
                             <img
@@ -1376,86 +1318,63 @@ export default function EnhancedLists() {
                     )}
                   </form>
                 )}
-
-                <div className="workspace-filters">
-                  <div className="workspace-item-search">
-                    <input
-                      type="text"
-                      className="form-control"
-                      placeholder="Search items…"
-                      aria-label="Search items"
-                      value={filters[selectedId] || ""}
-                      onChange={(e) => setFilter(selectedId, e.target.value)}
-                      style={{ height: 36, paddingLeft: 36, fontSize: 13.5 }}
-                    />
-                    <i className="bi bi-search" style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", color: "var(--text-muted)", pointerEvents: "none", fontSize: 13 }} />
-                  </div>
-                  <div style={{ display: "flex", gap: 4, marginLeft: "auto" }}>
-                    {[
-                      { key: "name", label: "Name" },
-                      { key: "quantity", label: "Qty" },
-                      { key: "expiry", label: "Expiry" },
-                    ].map(({ key, label }) => (
-                      <button
-                        key={key}
-                        type="button"
-                        onClick={() => toggleSort(selectedId, key)}
-                        className={"btn btn-sm " + (sortBy[selectedId]?.key === key ? "btn-primary" : "btn-secondary")}
-                      >
-                        {label}{sortIndicator(selectedId, key)}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {FEATURE_CATALOG && (
-                  <div className="lm-cat-filters" role="group" aria-label="Filter by category">
-                    <button
-                      type="button"
-                      aria-pressed={!categoryFilter}
-                      className={"lm-cat-chip" + (!categoryFilter ? " is-active" : "")}
-                      onClick={() => setCategoryFilter(null)}
-                      style={{ "--cat-color": "#94a3b8" }}
-                    >
-                      <i className="bi bi-grid-fill" />
-                      <span>All</span>
-                      <span className="lm-cat-chip__count">{viewItemsCount(itemsByList[selectedId])}</span>
+                {!shoppingMode && canEdit && (
+                  <GroceryImport key={selectedId} existing={selectedItems} onAdd={async row => {
+                    const item = await safeAddItem(selectedId, row);
+                    resetFilters();
+                    setItemsByList(m => ({ ...m, [selectedId]: [...(m[selectedId] || []), item] }));
+                  }} />
+                )}
+                {!!selectedItems.length && (
+                  <div className="trip-find">
+                    <input type="search" className="form-control" placeholder="Search items" aria-label="Search items"
+                      value={filters[selectedId] || ""} onChange={e => setFilter(selectedId, e.target.value)} />
+                    <button className="btn btn-secondary" aria-expanded={filtersOpen} onClick={() => setFiltersOpen(v => !v)}>
+                      <i className="bi bi-filter" /> Sort & filter
                     </button>
-                    {CAT_FILTERS.map((cf) => {
-                      const n = viewItemsCount(itemsByList[selectedId], cf.key);
-                      if (n === 0 && categoryFilter !== cf.key) return null;
-                      return (
-                        <button
-                          key={cf.key}
-                          type="button"
-                          aria-pressed={categoryFilter === cf.key}
-                          className={"lm-cat-chip" + (categoryFilter === cf.key ? " is-active" : "")}
-                          onClick={() => setCategoryFilter(categoryFilter === cf.key ? null : cf.key)}
-                          style={{ "--cat-color": categoryColor(cf.key) }}
-                        >
-                          <i className={`bi ${categoryIcon(cf.key)}`} />
-                          <span>{cf.label}</span>
-                          <span className="lm-cat-chip__count">{n}</span>
-                        </button>
-                      );
-                    })}
+                    {filtersOpen && (
+                      <div className="trip-fields">
+                        <label>Status
+                          <select className="form-select" value={status} onChange={e => setStatus(e.target.value)}>
+                            <option value="all">All items</option>
+                            <option value="needed">To buy</option>
+                            {(!shoppingMode || !hidePurchased) && <option value="bought">Bought</option>}
+                            <option value="soon">Due in 3 days ({expiringSoonCount})</option>
+                            <option value="fresh">Not expired</option>
+                            <option value="expired">Expired</option>
+                          </select>
+                        </label>
+                        <label>Department
+                          <select className="form-select" value={categoryFilter || ""} onChange={e => setCategoryFilter(e.target.value || null)}>
+                            <option value="">All departments</option>
+                            {groupGroceries(selectedItems).map(group => (
+                              <option key={group.id} value={group.id}>{group.label} ({group.items.length})</option>
+                            ))}
+                          </select>
+                        </label>
+                        <label>Sort by
+                          <select className="form-select" value={currentSort.key + "-" + currentSort.dir} onChange={e => {
+                            const [key, dir] = e.target.value.split("-");
+                            setSortBy(prev => ({ ...prev, [selectedId]: { key, dir } }));
+                          }}>
+                            <option value="name-asc">Name A to Z</option><option value="name-desc">Name Z to A</option>
+                            <option value="expiry-asc">Earliest expiry</option><option value="expiry-desc">Latest expiry</option>
+                            <option value="quantity-asc">Fewest first</option><option value="quantity-desc">Most first</option>
+                          </select>
+                        </label>
+                      </div>
+                    )}
+                    {filtered && <div className="trip-result"><span role="status">{viewItems.length} of {selectedItems.length} shown</span>
+                      <button className="btn btn-ghost btn-sm" onClick={resetFilters}>Clear filters</button>
+                    </div>}
                   </div>
                 )}
-
-                {loading ? (
-                  <div className="lm-empty" style={{ padding: "32px 12px" }}>
-                    <div className="lm-empty__art"><span className="lm-spinner lm-spinner--lg" /></div>
-                    <p className="lm-empty__title">Loading items…</p>
-                  </div>
-                ) : viewItems.length === 0 ? (
-                  <div className="lm-empty">
-                    <div className="lm-empty__art"><i className="bi bi-bag" /></div>
-                    <h3 className="lm-empty__title">{(filters[selectedId] || categoryFilter) ? "No matching items" : shoppingMode && selectedItems.length ? "All done!" : "Your list starts here"}</h3>
-                    <p className="lm-empty__desc">
-                      {(filters[selectedId] || categoryFilter)
-                        ? "Try a different search or category."
-                        : shoppingMode && selectedItems.length ? "No items left to buy in this list." : "Add your first item using the field above."}
-                    </p>
+                {viewItems.length === 0 ? (
+                  <div className="lm-empty trip-start">
+                    <i className={filtered ? "bi bi-search" : shoppingMode ? "bi bi-bag-check" : "bi bi-basket2"} />
+                    <h3>{filtered ? "No matching items" : shoppingMode && selectedItems.length ? "All done!" : "This list is empty"}</h3>
+                    <p>{filtered ? "Try another search or clear your filters." : !canEdit ? "Items from the list owner will appear here."
+                      : shoppingMode ? "Return to the full list to add groceries." : "Type an item above or paste a list from your notes."}</p>
                   </div>
                 ) : !shoppingMode ? (
                   <div className="workspace-items">
@@ -1521,7 +1440,7 @@ export default function EnhancedLists() {
                                     {item.brand && <span className="lm-item__brand">{item.brand}</span>}
                                   </div>
                                   <div className="lm-item__row-pills">
-                                    <CategoryBadge category={item.category} subcategory={item.subcategory} />
+                                    {item.category ? <CategoryBadge category={item.category} subcategory={item.subcategory} /> : <span className="item-aisle">{department(item)[1]}</span>}
                                     <WeightDisplay
                                       value={item.weight_value}
                                       unit={item.weight_unit}
@@ -1582,7 +1501,7 @@ export default function EnhancedLists() {
                             )}
                           </div>
 
-                          <div className="lm-item__actions">
+                          <div className="lm-item__actions" hidden={!canEdit}>
                             {isEd ? (
                               <>
                                 <IconBtn icon="bi-check-lg" label="Save" onClick={() => saveEdit(item.id)} />
@@ -1645,7 +1564,7 @@ export default function EnhancedLists() {
                             <span className="lm-shop-card__name">{item.name}</span>
                             {item.brand && <span className="lm-shop-card__brand">{item.brand}</span>}
                             <div className="lm-shop-card__pills">
-                              <CategoryBadge category={item.category} subcategory={item.subcategory} />
+                              {item.category ? <CategoryBadge category={item.category} subcategory={item.subcategory} /> : <span className="item-aisle">{department(item)[1]}</span>}
                               <WeightDisplay value={item.weight_value} unit={item.weight_unit} fallback={null} />
                               <PriceDisplay
                                 price={item.price}
@@ -1723,6 +1642,9 @@ export default function EnhancedLists() {
         </form>
       </Modal>
 
+      <ConfirmModal open={confirmClear} onClose={() => setConfirmClear(false)} onConfirm={clearItems}
+        title="Clear all items?" confirmLabel="Clear all items"
+        message={<>Delete all {selectedItems.length} items from <strong>{selectedName}</strong> for everyone, including any hidden by filters? This cannot be undone.</>} />
       <ConfirmModal
         open={!!confirmDel}
         onClose={() => setConfirmDel(null)}
