@@ -12,7 +12,7 @@ const assert = require('node:assert');
   process.env.LD_LIBRARY_PATH=path.join(libs,folder)+':'+(process.env.LD_LIBRARY_PATH||'');
   const browser=await launcher.launch({args:chromium.args,executablePath:await chromium.executablePath(),headless:true});
   try {
-    const page=await browser.newPage();
+    const page=await browser.newPage({deviceScaleFactor:0.55});
     page.setDefaultTimeout(15000);
     page.on('console', msg=>{ console.log(msg.text().slice(0,100))});
     page.on('pageerror', e=>console.log('PAGE ERROR',e.message.slice(0,160)));
@@ -58,11 +58,11 @@ if(method==='POST' && url.pathname.endsWith('/23/items'))return route.fulfill({h
 
 await page.getByText('Open guest list',{exact:true}).waitFor();
 await page.locator('.market-art').evaluate(el=>el.decode());
-const shot=async tag=>{const data=(await page.screenshot({type:'jpeg',quality:48,animations:'disabled'})).toString('base64');data.match(/.{1,1700}/g).forEach((s,i)=>console.log('SHOT'+tag+'_'+i+'_'+s))};
+const shot=async tag=>{const data=(await page.screenshot({type:'jpeg',quality:38,animations:'disabled'})).toString('base64');data.match(/.{1,1700}/g).forEach((s,i)=>console.log('SHOT'+tag+'_'+i+'_'+s))};
 for(const width of [320,375,768,1024,1440,375]){
  await page.setViewportSize({width,height:812});await fits();if(width===1024)await shot("desktop");
 }
-await shot('phone');await click('Open guest list');
+await click('Open guest list');
 const input=page.locator('#demo-item-name');
 await input.fill('Kale');
 await input.press('Enter');await shot('guest');

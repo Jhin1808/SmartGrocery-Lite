@@ -68,11 +68,11 @@
 .grocery-workspace .workspace-list-actions button { min-height: 44px; }
 @media (max-width: 840px) {
   .market-entry { grid-template-columns: minmax(0, 1fr); }
-  .market-start { padding: 24px max(22px, calc(50vw - 208px)); gap: 22px; }
-  .market-guest h2 { font-size: 42px; margin-bottom: 12px; }
+  .market-start { grid-template-rows: auto auto; padding: 24px max(22px, calc(50vw - 208px)); gap: 22px; }
+  .market-guest h2 { font-size: clamp(32px, 9.4vw, 42px); margin-bottom: 12px; }
   .market-guest p { font-size: 15px; margin-bottom: 10px; }
   .market-guest .btn { width: 100%; }
-  .market-art { position: absolute; width: min(26vw, 130px); top: 96px; right: max(18px, calc(50vw - 208px)); }
+  .market-art { position: absolute; width: min(26vw, 130px); top: 90px; right: max(18px, calc(50vw - 208px)); }
   .market-entry .auth-panel { padding: 24px 22px 44px; }
   .workspace-summary progress { width: 100%; }
   .grocery-workspace .form-control { font-size: 16px; }

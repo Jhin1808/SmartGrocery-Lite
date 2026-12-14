@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import DemoLists from "./DemoLists";
-import { demoAddItem, enterDemo, exitDemo } from "../demo";
+import { demoCreateList, demoGetItems, demoUpdateItem, demoAddItem, enterDemo, exitDemo } from "../demo";
 
 const mockNavigate = jest.fn();
 const mockLogout = jest.fn(async () => exitDemo());
@@ -109,4 +109,16 @@ test("hiding bought items preserves them for review and undo", () => {
   fireEvent.click(screen.getByText("Show all items"));
   fireEvent.click(screen.getByText("Milk"));
   expect(screen.getByText(/3 to buy/)).toBeInTheDocument();
+});
+
+test("a new trip keeps quantities and independent purchase state", () => {
+  const rice = demoAddItem(1, { name: "Rice", quantity: 3, expiry: "2026-01-01" });
+  demoUpdateItem(rice.id, { purchased: true });
+  const source = demoGetItems(1);
+  const trip = demoCreateList("Saturday", source);
+  const items = demoGetItems(trip.id);
+  expect(items).toHaveLength(source.length);
+  expect(items[3]).toMatchObject({ name: "Rice", quantity: 3, purchased: false, expiry: null });
+  demoUpdateItem(items[0].id, { purchased: true });
+  expect(demoGetItems(1)).toEqual(source);
 });
