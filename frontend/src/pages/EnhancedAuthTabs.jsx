@@ -1,3 +1,4 @@
+import vine from "../vine.svg";
 import BrandMark from "../components/BrandMark";
 import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate, Link } from "react-router-dom";
@@ -236,7 +237,7 @@ export default function EnhancedAuthTabs() {
         </section>
 
 
-        <img className="market-art" alt="" src="/vine.svg" width="520" height="240" />
+        <img className="market-art" alt="" src={vine} width="520" height="240" />
       </section>
       <section className="auth-panel" aria-label="Your account">
         {pendingDemo() && <p className="auth-kept-draft" role="status">Your guest list is waiting. Sign in or create an account to save it.</p>}

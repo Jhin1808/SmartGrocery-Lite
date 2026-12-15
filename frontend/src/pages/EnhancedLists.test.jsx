@@ -142,6 +142,9 @@ test("shopping progress counts purchased items even when they are hidden", async
   render(<EnhancedLists />);
   await screen.findByText("Milk");
   fireEvent.click(screen.getByRole("button", { name: /shop mode/i }));
+  const milk = screen.getByText("Milk").closest(".lm-shop-card");
+  expect(within(milk).getByText("Qty 1")).toBeInTheDocument();
+  expect(milk.querySelector(".bi-123")).toBeNull();
   expect(screen.getByText("1 of 2 checked off")).toBeInTheDocument();
   expect(screen.getByRole("progressbar", { name: /shopping progress/i })).toHaveAttribute("aria-valuenow", "50");
   expect(screen.queryByText("Bread")).not.toBeInTheDocument();
@@ -235,4 +238,26 @@ test("keeps undeleted items visible if clearing a list stops early", async () =>
   await screen.findByText(/Stopped clearing/);
   expect(screen.getByText("Pears")).toBeInTheDocument();
   expect(screen.queryByText("Bread")).toBeNull();
+});
+
+test("shop mode can add groceries and estimates the entire list including hidden purchases", async () => {
+  apiSafe.safeGetLists.mockResolvedValue([{ id: 7, name: "Groceries", owner_id: 1 }]);
+  apiSafe.safeGetItems.mockResolvedValue([
+    { id: 1, name: "Milk", quantity: 2, price: "2.35", purchased: false },
+    { id: 2, name: "Bread", quantity: 3, price: 1.1, purchased: true },
+  ]);
+  apiSafe.safeAddItem.mockResolvedValueOnce({ id: 3, name: "Tea", quantity: 1, purchased: false });
+  render(<EnhancedLists />);
+  await screen.findByText("Milk");
+  fireEvent.click(screen.getByRole("button", { name: /shop mode/i }));
+  expect(screen.getByText("$3.30")).toBeInTheDocument();
+  expect(screen.getByText("$4.70")).toBeInTheDocument();
+  expect(screen.getByText("$8.00")).toBeInTheDocument();
+  const input = screen.getByLabelText("Item name");
+  fireEvent.change(input, { target: { value: "Tea" } });
+  fireEvent.submit(input.closest("form"));
+  await screen.findByText("Tea");
+  expect(screen.getByText(/Excludes 1 unpriced item/)).toBeInTheDocument();
+  expect(screen.getByText("$8.00")).toBeInTheDocument();
+  expect(screen.getByRole("progressbar", { name: /shopping progress/i })).toHaveAttribute("aria-valuenow", "33");
 });
