@@ -49,7 +49,9 @@ jest.mock("../components/CategoryBadge", () => ({
 
 jest.mock("../components/WeightDisplay", () => () => null);
 jest.mock("../components/PriceDisplay", () => () => null);
-jest.mock("../components/ItemTypeahead", () => () => <input aria-label="Item name" />);
+jest.mock("../components/ItemTypeahead", () => ({ value, onChange }) => (
+  <input aria-label="Item name" value={value} onChange={e => onChange(e.target.value)} />
+));
 jest.mock("../components/BarcodeScanner", () => () => null);
 
 beforeEach(() => {
