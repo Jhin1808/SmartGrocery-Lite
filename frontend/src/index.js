@@ -9,6 +9,7 @@ import './auth.css';
 import './market.css';
 import './storefront.css';
 import './signed.css';
+import './harvest.css';
 import App from './App';
 import reportWebVitals from './reportWebVitals';
 

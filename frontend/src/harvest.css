@@ -1,0 +1,142 @@
+:root {
+  --store-display: "Helvetica Neue", Arial, sans-serif;
+  --store-ink: #171614;
+  --store-paper: #faf7f0;
+  --store-lime: #ff6947;
+  --brand-50: #fff2ec;
+  --brand-100: #ffddd3;
+  --brand-200: #ffc2b1;
+  --brand-300: #ffa48b;
+  --brand-400: #ff8465;
+  --brand-500: #e94c29;
+  --brand-600: #bc3118;
+  --brand-700: #982912;
+  --brand-800: #742818;
+  --brand-900: #502319;
+  --tomato: #bc3118;
+}
+:root:not([data-theme=dark]) .app-main--nav, :root, .storefront {
+  --color-primary: #b32c14;
+  --color-primary-soft: #ffebe3;
+  --surface-sunken: #f6f3ec;
+}
+:root[data-theme=dark], :root[data-theme=dark] .app-main--nav {
+  --color-primary: #ff8465;
+  --color-primary-soft: #49251c;
+  --surface: #201f1d;
+  --surface-sunken: #151412;
+  --border: #403e39;
+  --text: #fff9ef;
+  --text-secondary: #c5bfb6;
+}
+body .storefront.market-entry { background: #121210; color: #fff9ef; min-height: 100svh; }
+.storefront .market-start .market-brand, .shop-nav .lm-nav__brand > span:last-child {
+  font: 750 24px/1 var(--store-display); letter-spacing: -.055em;
+}
+.market-brand img, .shop-nav .lm-nav__brand img { filter: hue-rotate(205deg) saturate(1.8); }
+.storefront .market-start .market-guest h2 {
+  font-family: var(--store-display); font-weight: 750; letter-spacing: -.075em; line-height: .91;
+}
+.storefront .market-guest h2 em { font-style: normal; color: #ff6746; }
+.storefront .market-guest h2 em::after { display:none; }
+.storefront .market-guest p { max-width: 43ch; line-height: 1.5; color: #e6dfd5; }
+.storefront .market-guest .auth-demo-reset { color: #bdb7ae; }
+.storefront .market-guest button.btn-primary { background: #fff7e8; color: #161513; border-radius: 32px; padding-inline: 24px; }
+.storefront .market-guest button.btn-primary:hover { background: #ff896a; }
+.storefront .market-start .market-art { height: auto; width: min(95%,46vh); filter: drop-shadow(0 14px 14px #0006); }
+.storefront .auth-panel { box-shadow: none; border: 1px solid #ffffff24; }
+body .lm-nav.shop-nav, .market-book .simple-demo-header { background: #171614; color: #fffaf1; }
+.shop-nav .lm-nav__link { color: #ddd8cd; }
+.shop-nav .lm-nav__link:is(:hover,.active) { box-shadow: inset 0 -3px #ff6947; color: white; }
+body .app-main--nav { background: var(--surface-sunken); color: var(--text); }
+.app-main--nav :is(.lm-hero,.everyday-heading,.trip-heading,.trip-start,.profile-grid,.discover-page) :is(h1,h2),
+.storefront .auth-panel h1, .market-book :is(h1,h2) {
+  font-family: var(--store-display); font-weight: 750; letter-spacing: -.055em;
+}
+body :is(.app-main--nav,.auth-panel,.market-book) .btn.btn-primary {
+  background: var(--tomato); border-color: transparent; color: white; border-radius: 24px;
+}
+body :is(.app-main--nav,.auth-panel,.market-book) .btn.btn-primary:hover { background: #982912; }
+.app-main--nav .trip-counts progress::-webkit-progress-value { background: #fc6640; }
+.app-main--nav .trip-entry .form-control { border-color: var(--border); background: var(--surface-sunken); border-radius: 24px; padding-left: 18px; }
+.app-main--nav .workspace-grid :is(.workspace-sidebar,.workspace-content) { border-radius: 22px; box-shadow:none; }
+.aisle-tools, .aisle-strip { display:flex; align-items:center; gap:8px; min-width:0; }
+.aisle-strip { flex:1; overflow-x:auto; scrollbar-width:thin; padding:4px; }
+.aisle-tools button {
+  background:var(--surface-sunken); color:var(--text); white-space:nowrap; font-size:14px;
+  font-weight:600; min-height:42px; border:1px solid var(--border); padding:0 15px; border-radius:32px;
+}
+.aisle-tools small { margin-left:4px; opacity:.8; }
+.aisle-tools button[aria-pressed=true] { background:var(--text); color:var(--surface); }
+.aisle-tools > button { font-size:20px; padding:0; width:44px; }
+.grocery-workspace .workspace-items.tiles {
+  display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr)); gap:14px;
+}
+.workspace-items.tiles .lm-item.is-editing { grid-column:1/-1; }
+.workspace-items.tiles .lm-item:not(.is-editing) {
+  display:grid; grid-template-areas:none; grid-template-columns:38px minmax(0,1fr); grid-template-rows:auto 1fr auto;
+  padding:14px; background:var(--surface-sunken); border:1px solid var(--border);
+  border-radius:20px; gap:6px; margin:0; min-width:0; align-items:center;
+}
+.workspace-items.tiles .lm-item:not(.is-editing) .lm-item__check { grid-area:1/1; margin:0; width:34px; height:34px; }
+.workspace-items.tiles .lm-item:not(.is-editing) .workspace-item-info { grid-area:1/2; justify-self:end; flex-wrap:wrap; min-width:0; }
+.workspace-items.tiles .lm-item:not(.is-editing) .lm-item__main {
+  display:flex; flex-direction:column !important; grid-area:2/1/3/-1; align-items:stretch; align-self:start; min-width:0; gap:14px;
+}
+.workspace-items.tiles .lm-item:not(.is-editing) .lm-item__actions { grid-area:3/1/4/-1; justify-content:flex-end; border-top:1px solid var(--border); }
+.workspace-items.tiles .lm-item__main :is(.grocery-symbol,.lm-item__thumb) {
+  display:grid; place-items:center; margin:auto; width:88px; height:88px; border-radius:50%; object-fit:contain;
+}
+.workspace-items.tiles .grocery-symbol svg { width:64px; height:64px; }
+.workspace-items.tiles .lm-item__body :is(.lm-item__row-top,.lm-item__row-pills,.lm-item__meta) { display:flex; flex-wrap:wrap; white-space:normal; gap:4px; }
+.workspace-items.tiles .lm-item .lm-item__body :is(.lm-item__name,.lm-item__brand,.item-aisle) { white-space:normal; overflow-wrap:anywhere; line-height:1.22; }
+@media(max-width:767px) {
+  .storefront .market-start .market-art { width:32vw; max-width:150px; right:4vw; top:83px; position:absolute; display:block; }
+  .storefront .market-guest #auth-demo-description { max-width:100%; }
+  .storefront.market-entry .auth-panel { width:100%; justify-self:center; }
+  .grocery-workspace .workspace-items.tiles { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+  .workspace-items.tiles .lm-item:not(.is-editing) { padding:10px; border-radius:16px; }
+  .workspace-items.tiles .lm-item .lm-item__name { font-size:16px; }
+  .workspace-items.tiles .lm-item .lm-item__main .grocery-symbol { width:72px; height:72px; }
+}
+@media(prefers-reduced-motion:no-preference) {
+  .aisle-tools button, .tiles .grocery-symbol { transition:transform .18s ease, background-color .18s ease; }
+  .tiles .lm-item:hover .grocery-symbol { transform:translateY(-3px) rotate(-4deg); }
+  .aisle-tools button:active { transform:scale(.95); }
+}
+
+.market-book.simple-demo, .storefront.market-entry { --pine:#241e1a; --market-serif:var(--store-display); }
+.market-book .simple-demo-item-name { color:#221e1a; }
+.market-book .simple-demo-check:checked { background-color:var(--tomato); border-color:var(--tomato); }
+@media(max-width:767px) {
+  .shop-nav .lm-nav__links .lm-nav__link { color:var(--text-secondary); }
+  .shop-nav .lm-nav__links .lm-nav__link.active { color:var(--text); box-shadow:inset 0 3px #ff6947; }
+}
+@media(max-width:360px) {
+  .storefront .market-start .market-art { width:26vw; right:12px; }
+}
+
+[data-theme=dark] .storefront.market-entry .auth-panel :is(a:not(.btn), .lm-tab.is-active) { color:#ff997f; }
+.storefront.market-entry .auth-panel .btn-primary:enabled:hover { background:#982912; }
+.app-main--nav :is(.help-page,.profile-page,.store-page,.discover-page,.everyday-page) :is(.lm-hero,.everyday-heading) {
+  padding:clamp(18px,3vw,36px); border-radius:24px; background:#191815; color:#fff8ed;
+}
+.app-main--nav :is(.help-page,.profile-page,.store-page,.discover-page,.everyday-page) :is(.lm-hero,.everyday-heading) h1 {
+  color:inherit; font-weight:750 !important; letter-spacing:-.055em !important;
+}
+.app-main--nav :is(.help-page,.profile-page,.store-page,.discover-page,.everyday-page) :is(.lm-hero,.everyday-heading) p {
+  color:#e0d7cd; max-width:56ch; margin:8px 0 0;
+}
+.app-main--nav .everyday-tabs button[aria-pressed=true], .app-main--nav .profile-grid .lm-tab.is-active {
+  border-radius:30px; padding-inline:16px; background:var(--text); color:var(--surface); box-shadow:none;
+}
+.app-main--nav .everyday-tabs { border:0; gap:4px; flex-wrap:wrap; }
+.app-main--nav :is(.everyday-page .everyday-paper,.store-search,.help-topics,.discover-page .lm-card,.lm-recipe-card) { border-radius:20px; }
+.app-main--nav .help-topics summary { padding:8px 0; font-weight:650; }
+.app-main--nav .help-topics details[open] summary { color:var(--color-primary); }
+@media(min-width:850px) {
+  .app-main--nav :is(.help-page,.store-page,.everyday-page,.discover-page) :is(.lm-hero,.everyday-heading) {
+    background:#191815 url("./vine.svg") no-repeat right 32px center / 22% auto;
+    padding-right:30%;
+  }
+}
