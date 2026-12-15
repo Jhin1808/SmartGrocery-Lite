@@ -436,6 +436,33 @@ function DemoBanner() {
   );
 }
 
+const dollars = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
+
+function TripEstimate({ items }) {
+  let cart = 0;
+  let remaining = 0;
+  let missing = 0;
+  for (const item of items) {
+    const price = String(item.price ?? "").trim();
+    if (!price || !Number.isFinite(Number(price)) || Number(price) < 0) {
+      missing++;
+      continue;
+    }
+    const cents = Math.round(Number(price) * 100) * (item.quantity ?? 1);
+    if (item.purchased) cart += cents;
+    else remaining += cents;
+  }
+  if (missing === items.length) return null;
+  return (
+    <section className="trip-estimate" aria-label="Estimated cost before tax" aria-live="polite">
+      <div>In cart<strong>{dollars.format(cart / 100)}</strong></div>
+      <div>To buy<strong>{dollars.format(remaining / 100)}</strong></div>
+      <div>List total<strong>{dollars.format((cart + remaining) / 100)}</strong></div>
+      <small>Before tax{missing > 0 && ` · Excludes ${missing} unpriced ${missing === 1 ? "item" : "items"}`}</small>
+    </section>
+  );
+}
+
 export default function EnhancedLists({ requestedId, onNavigate }) {
   const { user: me } = useAuth();
 
@@ -1202,7 +1229,8 @@ export default function EnhancedLists({ requestedId, onNavigate }) {
                   </div>
                 )}
 
-                {!shoppingMode && canEdit && (
+                <TripEstimate items={selectedItems} />
+                {canEdit && (
                   <form onSubmit={submitItem} className="trip-add">
                     <div className="trip-entry">
                       <ItemTypeahead
@@ -1221,6 +1249,12 @@ export default function EnhancedLists({ requestedId, onNavigate }) {
                         <i className="bi bi-plus-lg" /> {adding ? "Adding" : "Add"}
                       </button>
                     </div>
+                    {shoppingMode && (
+                      <button type="button" className="btn btn-ghost btn-sm" aria-expanded={showDetails}
+                        onClick={() => setShowDetails(v => !v)}>
+                        <i className="bi bi-sliders" aria-hidden="true" /> Quantity & details
+                      </button>
+                    )}
                     {showDetails && (
                       <div className="lm-add-details">
                         <div className="trip-fields">
@@ -1305,7 +1339,7 @@ export default function EnhancedLists({ requestedId, onNavigate }) {
                             </div>
                           </div>
                           <div className="form-field">
-                            <label className="form-label" htmlFor="add-price">Price</label>
+                            <label className="form-label" htmlFor="add-price">Price each ($)</label>
                             <div style={{ display: "flex", gap: 6 }}>
                               <input
                                 type="number"
@@ -1416,7 +1450,7 @@ export default function EnhancedLists({ requestedId, onNavigate }) {
                     <i className={filtered ? "bi bi-search" : shoppingMode ? "bi bi-bag-check" : "bi bi-basket2"} />
                     <h3>{filtered ? "No matching items" : shoppingMode && selectedItems.length ? "All done!" : "This list is empty"}</h3>
                     <p>{filtered ? "Try another search or clear your filters." : !canEdit ? "Items from the list owner will appear here."
-                      : shoppingMode ? "Return to the full list to add groceries." : "Type an item above or paste a list from your notes."}</p>
+                      : shoppingMode ? "Forgot something? Add it above." : "Type an item above or paste a list from your notes."}</p>
                   </div>
                 ) : !shoppingMode ? (
                   <div className={tiles ? "workspace-items tiles" : "workspace-items"}>
