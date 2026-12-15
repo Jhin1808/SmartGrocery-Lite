@@ -263,3 +263,58 @@ test("shop mode can add groceries and estimates the entire list including hidden
   expect(screen.getByText("$8.00")).toBeInTheDocument();
   expect(screen.getByRole("progressbar", { name: /shopping progress/i })).toHaveAttribute("aria-valuenow", "33");
 });
+
+test("a duplicate needs confirmation before a second entry is created", async () => {
+  apiSafe.safeGetLists.mockResolvedValue([{ id: 7, name: "Food", owner_id: 1 }]);
+  apiSafe.safeGetItems.mockResolvedValue([{ id: 9, name: "Whole milk", quantity: 2 }]);
+  apiSafe.safeAddItem.mockResolvedValueOnce({ id: 10, name: "whole milk", quantity: 1 });
+  render(<EnhancedLists />);
+  await screen.findByText("Whole milk");
+  const input = screen.getByLabelText("Item name");
+  fireEvent.change(input, { target: { value: "  whole   MILK " } });
+  fireEvent.submit(input.closest("form"));
+  expect(apiSafe.safeAddItem).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: /add anyway/i }));
+  await screen.findByText("whole milk");
+  expect(apiSafe.safeAddItem).toHaveBeenCalledTimes(1);
+});
+
+test("a receipt updates the personal monthly budget across reloads", async () => {
+  localStorage.removeItem("grocery-budget:1");
+  apiSafe.safeGetLists.mockResolvedValue([{ id: 7, name: "Food", owner_id: 1 }]);
+  const view = render(<EnhancedLists />);
+  fireEvent.click(await screen.findByText(/Budget & receipts/));
+  fireEvent.change(screen.getByLabelText(/Monthly budget/), { target: { value: "100" } });
+  fireEvent.click(screen.getByText("Save budget"));
+  fireEvent.change(screen.getByLabelText(/Receipt total/), { target: { value: "13.21" } });
+  fireEvent.click(screen.getByText("Log receipt"));
+  expect(screen.getByText("$86.79 left this month")).toBeInTheDocument();
+  view.unmount();
+  render(<EnhancedLists />);
+  await screen.findByText("$86.79 left this month");
+  localStorage.removeItem("grocery-budget:1");
+});
+
+test("offline checkmarks coalesce and sync after reconnecting", async () => {
+  apiSafe.safeGetLists.mockResolvedValue([{ id: 7, name: "Food", owner_id: 1 }]);
+  apiSafe.safeGetItems.mockResolvedValue([{ id: 9, name: "Milk", quantity: 2, purchased: false }]);
+  apiSafe.safeUpdateItem.mockResolvedValue({ id: 9, purchased: true });
+  render(<EnhancedLists />);
+  const check = await screen.findByRole("button", { name: "Mark purchased: Milk" });
+  try {
+    Object.defineProperty(navigator, "onLine", { configurable: true, value: false });
+    fireEvent(window, new Event("offline"));
+    fireEvent.click(check);
+    fireEvent.click(check);
+    fireEvent.click(check);
+    expect(check).toHaveAttribute("aria-pressed", "true");
+    expect(apiSafe.safeUpdateItem).not.toHaveBeenCalled();
+    expect(localStorage.getItem("trip-check:1:7:9")).toBeTruthy();
+  } finally {
+    delete navigator.onLine;
+    fireEvent(window, new Event("online"));
+  }
+  await waitFor(() => expect(localStorage.getItem("trip-check:1:7:9")).toBeNull());
+  expect(apiSafe.safeUpdateItem).toHaveBeenCalledTimes(1);
+  expect(apiSafe.safeUpdateItem).toHaveBeenCalledWith(9, { purchased: true });
+});

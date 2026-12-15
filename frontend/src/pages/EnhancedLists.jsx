@@ -1,3 +1,5 @@
+import GroceryBudget from "../components/GroceryBudget";
+import { useOfflineChecks } from "../useOfflineChecks";
 import QrInvite from "../components/QrInvite";
 import GroceryImport from "../components/GroceryImport";
 import { department, groupGroceries } from "../groceries";
@@ -438,29 +440,31 @@ function DemoBanner() {
 
 const dollars = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
 
-function TripEstimate({ items }) {
+function TripEstimate({ items, userId }) {
   let cart = 0;
   let remaining = 0;
   let missing = 0;
+  let incomplete = false;
   for (const item of items) {
     const price = String(item.price ?? "").trim();
     if (!price || !Number.isFinite(Number(price)) || Number(price) < 0) {
       missing++;
+      if (item.purchased) incomplete = true;
       continue;
     }
     const cents = Math.round(Number(price) * 100) * (item.quantity ?? 1);
     if (item.purchased) cart += cents;
     else remaining += cents;
   }
-  if (missing === items.length) return null;
-  return (
-    <section className="trip-estimate" aria-label="Estimated cost before tax" aria-live="polite">
+  return (<>
+    {missing < items.length && <section className="trip-estimate" aria-label="Estimated cost before tax" aria-live="polite">
       <div>In cart<strong>{dollars.format(cart / 100)}</strong></div>
       <div>To buy<strong>{dollars.format(remaining / 100)}</strong></div>
       <div>List total<strong>{dollars.format((cart + remaining) / 100)}</strong></div>
       <small>Before tax{missing > 0 && ` · Excludes ${missing} unpriced ${missing === 1 ? "item" : "items"}`}</small>
-    </section>
-  );
+    </section>}
+    {userId && <GroceryBudget key={userId} userId={userId} cart={cart} incomplete={incomplete} />}
+  </>);
 }
 
 export default function EnhancedLists({ requestedId, onNavigate }) {
@@ -475,7 +479,17 @@ export default function EnhancedLists({ requestedId, onNavigate }) {
   const setSortKey = (key) => setListSort((s) => ({ ...s, key }));
   const toggleSortDir = () => setListSort((s) => ({ ...s, dir: s.dir === "asc" ? "desc" : "asc" }));
 
-  const [itemsByList, setItemsByList] = useState({});
+  const [savedLists, setItemsByList] = useState({});
+  const offline = useOfflineChecks(me?.id, setItemsByList);
+  const itemsByList = useMemo(() => {
+    if (!offline.queue.length) return savedLists;
+    const result = { ...savedLists };
+    for (const row of offline.queue) {
+      if (result[row.list]) result[row.list] = result[row.list].map(item =>
+        item.id === row.id ? { ...item, purchased: row.purchased } : item);
+    }
+    return result;
+  }, [savedLists, offline.queue]);
   const [loadError, setLoadError] = useState(false);
   const [itemError, setItemError] = useState(false);
   const [revision, setRevision] = useState(0);
@@ -587,6 +601,10 @@ export default function EnhancedLists({ requestedId, onNavigate }) {
   const totalItems = (id) => itemsByList[id]?.length ?? 0;
   const pendingItems = (id) => (itemsByList[id]?.filter((i) => !i.purchased).length ?? 0);
   const selectedItems = itemsByList[selectedId] || [];
+  const normalizeName = value => (value || "").normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase();
+  const draftName = normalizeName(drafts[selectedId]?.name);
+  const duplicate = draftName && selectedItems.find(item => normalizeName(item.name) === draftName);
+  const [confirmedDraft, setConfirmedDraft] = useState(null);
   const purchasedCount = selectedItems.filter((item) => item.purchased).length;
   const expiringSoonCount = selectedItems.filter((item) => {
     const days = daysUntil(item.expiry);
@@ -726,6 +744,10 @@ export default function EnhancedLists({ requestedId, onNavigate }) {
     const draft = drafts[selectedId] || {};
     const nm = (draft.name || "").trim();
     if (!nm) return;
+    if (duplicate && confirmedDraft !== draft) {
+      setConfirmedDraft(draft);
+      return;
+    }
     if (!Number.isInteger(Number(draft.quantity ?? 1)) || Number(draft.quantity ?? 1) < 1) {
       setShowDetails(true);
       pushToast({ message: "Enter a whole quantity of at least 1.", variant: "danger" });
@@ -856,6 +878,15 @@ export default function EnhancedLists({ requestedId, onNavigate }) {
       ...m,
       [selectedId]: (m[selectedId] || []).map(x => x.id === item.id ? { ...x, ...patch } : x),
     }));
+    if (offline.syncing) return;
+    if (!navigator.onLine || offline.queue.some(row => row.list === selectedId && row.id === item.id)) {
+      try {
+        offline.enqueue(selectedId, item.id, !prev);
+      } catch {
+        pushToast({ message: "Unable to save offline. Check browser storage.", variant: "danger" });
+      }
+      return;
+    }
     pendingChecks.current.add(item.id);
     merge({ purchased: !prev });
     try {
@@ -866,6 +897,10 @@ export default function EnhancedLists({ requestedId, onNavigate }) {
         action: { label: "Undo", onClick: () => togglePurchased({ ...item, purchased: !prev }, true) },
       });
     } catch (err) {
+      if (!navigator.onLine) {
+        merge({ purchased: prev });
+        try { offline.enqueue(selectedId, item.id, !prev); return; } catch {}
+      }
       merge({ purchased: prev });
       pushToast({ message: err.message || "Couldn't update", variant: "danger" });
     } finally {
@@ -876,6 +911,7 @@ export default function EnhancedLists({ requestedId, onNavigate }) {
   const clearItems = async () => {
     setConfirmClear(false);
     if (!canEdit || clearing || pendingChecks.current.size) return;
+    if (!offline.online || offline.queue.length) return pushToast({ message: "Sync your checkmarks before clearing items." });
     setClearing(true);
     const removed = new Set();
     try {
@@ -1230,7 +1266,22 @@ export default function EnhancedLists({ requestedId, onNavigate }) {
                   </div>
                 )}
 
-                <TripEstimate items={selectedItems} />
+                {(!offline.online || offline.queue.length > 0) && (
+                  <div className="trip-notice" role="status">
+                    {!offline.online ? "Offline. Keep this list open to check items." : offline.failed ? "Some changes could not sync." : "Syncing checkmarks…"}
+                    {" "}{offline.queue.length} pending
+                    {offline.online && offline.failed && <>
+                      <button type="button" className="btn btn-secondary" onClick={offline.retry}>Retry</button>
+                      <button type="button" className="btn btn-ghost" onClick={() => {
+                        if (window.confirm("Discard all unsynced checkmarks for this account on this browser?")) {
+                          offline.discard();
+                          setRevision(v => v + 1);
+                        }
+                      }}>Discard pending changes</button>
+                    </>}
+                  </div>
+                )}
+                <TripEstimate items={selectedItems} userId={me?.id} />
                 {canEdit && (
                   <form onSubmit={submitItem} className="trip-add">
                     <div className="trip-entry">
@@ -1246,10 +1297,22 @@ export default function EnhancedLists({ requestedId, onNavigate }) {
                         onPick={applyProductToDraft}
                         placeholder="Add a grocery item"
                       />
-                      <button type="submit" className="btn btn-primary" disabled={adding || !drafts[selectedId]?.name?.trim()}>
-                        <i className="bi bi-plus-lg" /> {adding ? "Adding" : "Add"}
+                      <button type="submit" className="btn btn-primary" disabled={!offline.online || adding || !drafts[selectedId]?.name?.trim()}>
+                        <i className="bi bi-plus-lg" /> {adding ? "Adding" : duplicate && confirmedDraft === drafts[selectedId] ? "Add anyway" : "Add"}
                       </button>
                     </div>
+                    {duplicate && (
+                      <div className="trip-notice" role="status">
+                        {duplicate.name} is already {duplicate.purchased ? "in your cart" : "on this list"} (Qty {duplicate.quantity}).
+                        {confirmedDraft === drafts[selectedId] && " Add anyway to keep a separate entry."}
+                        <button type="button" className="btn btn-ghost" onClick={() => {
+                          updateDraft(selectedId, { ...EMPTY_DRAFT });
+                          resetFilters();
+                          if (duplicate.purchased) setHidePurchased(false);
+                          setFilter(selectedId, duplicate.name);
+                        }}>Show existing</button>
+                      </div>
+                    )}
                     {shoppingMode && (
                       <button type="button" className="btn btn-ghost btn-sm" aria-expanded={showDetails}
                         onClick={() => setShowDetails(v => !v)}>
