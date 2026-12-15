@@ -18,7 +18,7 @@ import {
 } from "../apiSafe";
 import { FEATURE_CATALOG } from "../api";
 import CategoryBadge from "../components/CategoryBadge";
-import GroceryIcon from "../components/GroceryIcon";
+import GroceryIcon, { IconPicker, loadChoices } from "../components/GroceryIcon";
 import { displayItem, parseSize, sizeLabel } from "../itemSize";
 import PriceDisplay from "../components/PriceDisplay";
 import ItemTypeahead from "../components/ItemTypeahead";
@@ -506,6 +506,8 @@ export default function EnhancedLists({ requestedId, onNavigate }) {
   const [drafts, setDrafts] = useState({});
   const [filters, setFilters] = useState({});
   const [sortBy, setSortBy] = useState({});
+  const [iconChoices, setIconChoices] = useState(() => loadChoices(me?.id));
+  useEffect(() => { setIconChoices(loadChoices(me?.id)); }, [me?.id]);
   const [editing, setEditing] = useState(new Set());
   const [editDrafts, setEditDrafts] = useState({});
   const [showHidden, setShowHidden] = useState(false);
@@ -807,7 +809,7 @@ export default function EnhancedLists({ requestedId, onNavigate }) {
 
   const startEdit = (it) => {
     setEditing((s) => new Set(s).add(it.id));
-    setEditDrafts((d) => ({ ...d, [it.id]: { name: it.name, quantity: it.quantity, expiry: it.expiry || "", description: it.description || "", size: sizeLabel(it), originalSize: sizeLabel(it) } }));
+    setEditDrafts((d) => ({ ...d, [it.id]: { name: it.name, quantity: it.quantity, expiry: it.expiry || "", description: it.description || "", size: sizeLabel(it), originalSize: sizeLabel(it), icon: iconChoices[it.id] || "" } }));
   };
   const cancelEdit = (id) => {
     setEditing((s) => { const n = new Set(s); n.delete(id); return n; });
@@ -831,7 +833,19 @@ export default function EnhancedLists({ requestedId, onNavigate }) {
         patch.weight_value = size?.weight_value ?? null;
         patch.weight_unit = size?.weight_unit ?? null;
       }
-      const updated = await safeUpdateItem(id, patch);
+      const original = selectedItems.find(item => item.id === id);
+      const changed = !original || draft.name.trim() !== original.name || Number(draft.quantity) !== original.quantity ||
+        draft.size !== draft.originalSize || draft.description !== (original.description || "") ||
+        draft.expiry !== (original.expiry || "");
+      const updated = changed ? await safeUpdateItem(id, patch) : original;
+      if (draft.icon !== (iconChoices[id] || "")) {
+        const next = loadChoices(me?.id);
+        if (draft.icon) next[id] = draft.icon;
+        else delete next[id];
+        setIconChoices(next);
+        try { localStorage.setItem("grocery-icons:" + me?.id, JSON.stringify(next)); }
+        catch { pushToast({ message: "Icon changed for this session only." }); }
+      }
       setItemsByList((m) => ({ ...m, [selectedId]: (m[selectedId] || []).map((x) => (x.id === id ? updated : x)) }));
       cancelEdit(id);
     } catch (e) {
@@ -1575,20 +1589,12 @@ export default function EnhancedLists({ requestedId, onNavigate }) {
                                   onChange={(e) => updateEditDraft(item.id, { description: e.target.value })}
                                   style={{ height: 32, fontSize: 12.5 }}
                                 />
+                                <IconPicker item={item} value={draft.icon}
+                                  onChange={icon => updateEditDraft(item.id, { icon })} />
                               </div>
                             ) : (
                               <>
-                                {item.product_image_url ? (
-                                  <img
-                                    className="lm-item__thumb"
-                                    src={item.product_image_url}
-                                    alt=""
-                                    loading="lazy"
-                                    onError={(e) => { e.currentTarget.style.display = "none"; }}
-                                  />
-                                ) : (
-                                  <GroceryIcon item={item} />
-                                )}
+                                <GroceryIcon item={item} choice={iconChoices[item.id]} />
                                 <div className="lm-item__body">
                                   <div className="lm-item__row-top">
                                     <ExpiryDot expiry={item.expiry} />
@@ -1696,17 +1702,7 @@ export default function EnhancedLists({ requestedId, onNavigate }) {
                           <i className="bi bi-check-lg" />
                         </div>
                         <div className="lm-shop-card__main">
-                          {item.product_image_url ? (
-                            <img
-                              className="lm-shop-card__thumb"
-                              src={item.product_image_url}
-                              alt=""
-                              loading="lazy"
-                              onError={(e) => { e.currentTarget.style.display = "none"; }}
-                            />
-                          ) : (
-                            <GroceryIcon item={item} />
-                          )}
+                          <GroceryIcon item={item} choice={iconChoices[item.id]} shop />
                           <div style={{ minWidth: 0, flex: 1 }}>
                             <span className="lm-shop-card__name">{item.name}</span>
                             {item.brand && <span className="lm-shop-card__brand">{item.brand}</span>}
