@@ -99,6 +99,7 @@ export default function EnhancedAuthTabs() {
   const [demoError, setDemoError] = useState("");
 
   const tryDemo = async () => {
+    if (window.location.pathname === "/welcome") return navigate("/lists");
     setDemoLoading(true);
     setDemoError("");
     try {
@@ -226,7 +227,7 @@ export default function EnhancedAuthTabs() {
         <section className="market-guest" aria-labelledby="auth-demo-title">
           <h2 id="auth-demo-title">Groceries,<br /><em>together.</em></h2>
           <p id="auth-demo-description">Paste your grocery notes, sort by aisle, and check things off as you shop. No sign-in or account needed.</p>
-          <button type="button" className="btn btn-primary" onClick={() => navigate("/lists")}
+          <button type="button" className="btn btn-primary" onClick={tryDemo}
             disabled={demoLoading || loginLoading || registerLoading}
             aria-describedby="auth-demo-description auth-demo-reset">
             {demoLoading ? <><span className="lm-spinner" /> Opening your list…</> : <>Open guest list <i className="bi bi-arrow-right" aria-hidden="true" /></>}
