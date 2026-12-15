@@ -1,39 +1,147 @@
+import { memo, useState } from "react";
 import { department } from "../groceries";
 
-const symbols = {
-  produce: ["#336a38", "#e2efce", "M12 8c-8-5-12 4-7 11 2 3 5 1 7 1s5 2 7-1c5-7 1-16-7-11Zm0-1c0-3 2-5 6-5-1 4-3 5-6 5Zm0 1L9 4"],
-  meat: ["#974237", "#fae3da", "M4 16C1 10 6 3 13 3c6 0 10 5 7 10-2 3-5 2-7 5-3 4-7 3-9-2Zm3-2c-1-3 1-6 4-7m2 3a2 2 0 1 0 4 0 2 2 0 1 0-4 0"],
-  seafood: ["#246275", "#daf0f3", "M7 12c4-6 11-6 15 0-4 6-11 6-15 0L2 8v8l5-4Zm9-4c-2 3-2 5 0 8m2-5v.1"],
-  dairy: ["#355e8c", "#e1ecfb", "M6 8l3-4V2h7v2l3 4v13H6Zm0 0h13M9 4h7m-2 4v13m0-13 2-4M9 13h2m-2 3h2"],
-  bakery: ["#86532a", "#faebcd", "M5 13C0 10 3 4 8 5c2-3 6-3 8 0 5-1 8 5 3 8v7H5ZM9 9l2 3m2-4 2 3"],
-  beverages: ["#654981", "#eee4f6", "M5 8h12l-2 13H7ZM4 8h14m-7 5 2-10 6-1M7 15h8"],
-  household: ["#406562", "#deede9", "M8 8h8l2 5v8H6v-8Zm2 0V4h4v4M8 4h9l2 2M9 14h6"],
-  frozen: ["#29708b", "#def1fa", "M12 2v20M3 7l18 10M3 17 21 7M9 4l3 3 3-3M9 20l3-3 3 3M4 11l3-2-1-4m12 14-1-4 3-2M4 13l3 2-1 4M18 5l-1 4 3 2"],
-  pantry: ["#885622", "#f8ebd1", "M6 3h12v4H6Zm1 4v2l-2 3v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7l-2-3V7M5 13h14M5 18h14"],
-  snacks: ["#895925", "#fbebd9", "M21 12a9 9 0 1 1-9-9c0 3 2 5 5 5 0 2 2 4 4 4ZM8 10h.5m4 5h.5m-5 1h.5m6-5h.5"],
-  other: ["#49645b", "#e4ece7", "M3 9h18l-3 11H6ZM8 9l3-6m5 6-3-6M10 13v3m4-3v3"],
-};
-
-const foods = [
-  [/\b(noodles?|spaghetti|ramen|udon|linguine|vermicelli)\b/i, "#924115", "#ffedd0",
-    "M2 12h20c-1 5-4 8-10 8S3 17 2 12ZM8 22h8M6 12V7q0-2 2-2t2 2v5m3 0V7q0-2-2-2M5 5l16-3M5 7l16-1"],
-  [/\b(carrot|carrots)\b/i, "#a8421a", "#ffe2c4",
-    "M3 21C2 20 9 6 12 7q4 0 5 5C17 15 4 22 3 21ZM8 12l2 2m1 2 1 1M15 8l1-6m1 7 5-3m-5 5 5 1"],
-  [/\b(eggs?)\b/i, "#946027", "#fff1ce",
-    "M20 14a8 8 0 1 1-16 0C4 9 8 2 12 2s8 7 8 12ZM8 14q0 3 3 4"],
-  [/\b(fish|salmon|tuna|cod)\b/i, "#285c83", "#d9effa",
-    "M2 12Q9 2 17 10l5-4v12l-5-4Q9 22 2 12ZM10 7q-3 5 0 10M6 11h.2"],
+const catalog = [
+  ["steaming-bowl", "Noodles", "noodle noodles ramen udon pho vermicelli soba linguine"],
+  ["spaghetti", "Pasta", "pasta spaghetti macaroni penne fettuccine rigatoni"],
+  ["cooked-rice", "Rice", "rice quinoa"],
+  ["cut-of-meat", "Steak", "steak steaks sirloin ribeye beef brisket pork lamb veal chops"],
+  ["poultry-leg", "Chicken", "chicken turkey drumsticks wings poultry"],
+  ["bacon", "Bacon", "bacon ham"],
+  ["fish", "Fish", "salmon cod tuna tilapia fish haddock trout seafood"],
+  ["shrimp", "Shrimp", "shrimp prawns prawn"],
+  ["crab", "Crab", "crab lobster"],
+  ["egg", "Eggs", "egg eggs"],
+  ["glass-of-milk", "Milk", "milk oatmilk soymilk cream"],
+  ["cheese-wedge", "Cheese", "cheese cheddar mozzarella parmesan gouda feta brie"],
+  ["butter", "Butter", "butter margarine"],
+  ["bread", "Bread", "bread sourdough loaf toast"],
+  ["baguette-bread", "Baguette", "baguette"],
+  ["bagel", "Bagel", "bagel bagels"],
+  ["croissant", "Croissant", "croissant croissants"],
+  ["flatbread", "Flatbread", "tortilla tortillas pita naan flatbread"],
+  ["bowl-with-spoon", "Yogurt or cereal", "yogurt yoghurt oats oatmeal cereal granola"],
+  ["carrot", "Carrot", "carrot carrots"],
+  ["potato", "Potato", "potato potatoes russet"],
+  ["tomato", "Tomato", "tomato tomatoes"],
+  ["avocado", "Avocado", "avocado avocados guacamole"],
+  ["broccoli", "Broccoli", "broccoli"],
+  ["cucumber", "Cucumber", "cucumber cucumbers zucchini"],
+  ["leafy-green", "Leafy greens", "lettuce spinach kale greens cabbage romaine cilantro parsley basil"],
+  ["bell-pepper", "Bell pepper", "peppers pepper capsicum"],
+  ["hot-pepper", "Chili", "jalapeno chili chillies"],
+  ["garlic", "Garlic", "garlic"],
+  ["ginger-root", "Ginger", "ginger"],
+  ["onion", "Onion", "onions onion shallot shallots"],
+  ["brown-mushroom", "Mushrooms", "mushroom mushrooms"],
+  ["ear-of-corn", "Corn", "corn"],
+  ["red-apple", "Apple", "apple apples"],
+  ["banana", "Banana", "banana bananas"],
+  ["lemon", "Lemon", "lemon lemons"],
+  ["lime", "Lime", "lime limes"],
+  ["tangerine", "Orange", "orange oranges clementine mandarin"],
+  ["strawberry", "Strawberry", "strawberries strawberry"],
+  ["blueberries", "Blueberries", "blueberry blueberries berries"],
+  ["grapes", "Grapes", "grape grapes"],
+  ["watermelon", "Watermelon", "watermelon melon"],
+  ["pineapple", "Pineapple", "pineapple"],
+  ["mango", "Mango", "mango mangoes"],
+  ["pear", "Pear", "pear pears"],
+  ["peach", "Peach", "peaches peach"],
+  ["cherries", "Cherries", "cherry cherries"],
+  ["beans", "Beans", "bean beans lentils chickpeas"],
+  ["peanuts", "Nuts", "nuts peanut peanuts almonds cashews walnuts"],
+  ["jar", "Pantry jar", "sauce salsa jam jelly mayo mayonnaise dressing mustard ketchup pickles oil vinegar syrup"],
+  ["salt", "Salt or seasoning", "salt seasoning spices paprika cumin"],
+  ["sheaf-of-rice", "Grain", "flour wheat barley"],
+  ["honey-pot", "Honey", "honey"],
+  ["canned-food", "Canned goods", "canned cans"],
+  ["pot-of-food", "Soup", "soup broth stock"],
+  ["hot-beverage", "Coffee", "coffee espresso latte"],
+  ["teacup-without-handle", "Tea", "tea matcha"],
+  ["beverage-box", "Juice", "juice"],
+  ["cup-with-straw", "Drink", "soda water cola lemonade drinks"],
+  ["ice", "Ice", "ice frozen"],
+  ["ice-cream", "Ice cream", "gelato"],
+  ["pizza", "Pizza", "pizza"],
+  ["cookie", "Cookies", "cookies cookie biscuits crackers"],
+  ["chocolate-bar", "Chocolate", "chocolate cocoa"],
+  ["popcorn", "Snacks", "popcorn chips crisps snacks"],
+  ["roll-of-paper", "Paper roll", "tissue tissues"],
+  ["lotion-bottle", "Bottle", "detergent shampoo conditioner lotion"],
+  ["soap", "Soap", "soap cleanser"],
+  ["toothbrush", "Toothbrush", "toothbrush toothpaste"],
+  ["sponge", "Sponge", "sponge sponges"],
+  ["basket", "Basket", ""],
 ];
 
-export default function GroceryIcon({ item }) {
-  const [key] = department(item);
-  const food = foods.find(([pattern]) => pattern.test(item.name));
-  const [ink, paper, path] = food ? food.slice(1) : symbols[key] || symbols.other;
+const aliases = new Map();
+const choices = new Map();
+for (const [id, label, words] of catalog) {
+  choices.set(id, label);
+  if (words) for (const word of words.split(" ")) aliases.set(word, id);
+}
+const sorted = [...choices].sort((a,b) => a[1].localeCompare(b[1]));
+const departments = {
+  meat: "cut-of-meat", produce: "leafy-green", dairy: "glass-of-milk",
+  seafood: "fish", bakery: "bread", frozen: "ice", household: "basket",
+  snacks: "popcorn", pantry: "jar", beverages: "cup-with-straw",
+};
+const phrases = [
+  [/\b(?:ice cream|frozen yogurt)\b/, "ice-cream"],
+  [/\b(?:toilet paper|paper towels?|bath tissue)\b/, "roll-of-paper"],
+  [/\b(?:laundry detergent|dish soap|dishwashing liquid)\b/, "lotion-bottle"],
+  [/\b(?:peanut butter|almond butter|steak sauce|fish sauce|soy sauce|olive oil|coconut oil|tomato paste)\b/, "jar"],
+  [/\b(?:ground pepper|black pepper|white pepper)\b/, "salt"],
+  [/\b(?:noodles?|ramen|udon|vermicelli)\b/, "steaming-bowl"],
+  [/\b(?:chicken|beef|vegetable|bone) (?:soup|broth|stock)\b/, "pot-of-food"],
+];
+
+export function matchIcon(item) {
+  const text = (item.name || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[-_]/g, " ");
+  for (const [pattern, id] of phrases) if (pattern.test(text)) return id;
+  const words = text.match(/[a-z]+/g) || [];
+  for (let i = words.length - 1; i >= 0; i--) {
+    const id = aliases.get(words[i]);
+    if (id) return id;
+  }
+  return departments[department(item)[0]] || "basket";
+}
+
+export function loadChoices(userId) {
+  try {
+    const saved = JSON.parse(localStorage.getItem("grocery-icons:" + userId) || "{}");
+    return Object.fromEntries(Object.entries(saved).filter(([, id]) => choices.has(id)));
+  } catch { return {}; }
+}
+
+export function IconPicker({ item, value, onChange }) {
   return (
-    <span className="grocery-symbol" aria-hidden="true" style={{ background: paper, color: ink }}>
-      <svg viewBox="0 0 24 24" width="23" height="23" stroke="currentColor" fill="none" strokeWidth="1.7" strokeLinejoin="round" strokeLinecap="round">
-        <path d={path} />
-      </svg>
+    <label className="icon-picker">
+      <GroceryIcon item={item} choice={value} />
+      <select className="form-select" aria-label="Grocery icon" value={value || ""}
+        onChange={e => onChange(e.target.value)}>
+        <option value="">Automatic</option>
+        {sorted.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+      </select>
+      <small>Icon preference on this device</small>
+    </label>
+  );
+}
+
+function GroceryIcon({ item, choice, shop = false }) {
+  const [broken, setBroken] = useState(null);
+  const url = item.product_image_url;
+  if (!choice && url && broken !== url) {
+    return <img className={shop ? "lm-shop-card__thumb" : "lm-item__thumb"}
+      alt="" src={url} loading="lazy" decoding="async" onError={() => setBroken(url)} />;
+  }
+  const icon = choices.has(choice) ? choice : matchIcon(item);
+  return (
+    <span className="grocery-symbol" aria-hidden="true">
+      <svg width="36" height="36"><use href={"/groceries.svg#" + icon} /></svg>
     </span>
   );
 }
+
+export default memo(GroceryIcon);

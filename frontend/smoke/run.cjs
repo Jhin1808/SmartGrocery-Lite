@@ -17,10 +17,12 @@ const assert = require('node:assert');
     page.on('console', msg=>{ console.log(msg.text().slice(0,100))});
     page.on('pageerror', e=>console.log('PAGE ERROR',e.message.slice(0,160)));
 
+    let sprites = 0;
     const external=[];
     await page.route("**/*",route=>{
       const url=new URL(route.request().url());
       if(url.hostname!=="local.test"){external.push(url.hostname);return route.abort()}
+      if(url.pathname==="/groceries.svg") sprites++;
       const file="build"+url.pathname;
       return route.fulfill({path:fs.existsSync(file)&&fs.statSync(file).isFile()?file:"build/index.html"});
     });
@@ -37,6 +39,17 @@ const assert = require('node:assert');
     await page.getByLabel("Show rows",{exact:true}).click();
     await page.getByLabel("Show cards",{exact:true}).click();
     const input=page.getByLabel("Item name",{exact:true});
+    const noodles=page.locator(".lm-item").filter({hasText:"Rice Noodles"});
+    const art=noodles.locator("use");
+    await art.waitFor({timeout:5000});
+    assert.equal(await art.getAttribute("href"),"/groceries.svg#steaming-bowl");
+    assert.equal(sprites,1);
+    await noodles.getByLabel("Edit Rice Noodles").click();
+    await page.getByLabel("Grocery icon",{exact:true}).selectOption("spaghetti");
+    await noodles.getByLabel("Save Rice Noodles").click();
+    await page.reload();
+    await art.waitFor({timeout:5000});
+    assert.equal(await art.getAttribute("href"),"/groceries.svg#spaghetti");
     await input.fill("2 x 500g Spaghetti");await input.press("Enter");
     await page.getByText("Rice Noodles",{exact:true}).waitFor({timeout:5000});
     await page.getByText("500 g",{exact:true}).waitFor({timeout:5000});

@@ -106,11 +106,11 @@ export default function NavBar() {
   };
 
   const links = [
-    { to: "/lists", icon: "bi-list-check", label: "Lists" },
-    { to: "/everyday", icon: "bi-arrow-repeat", label: "Everyday" },
-    ...(FEATURE_KROGER ? [{ to: "/stores", icon: "bi-shop", label: "Stores" }] : []),
-    ...(FEATURE_RECIPES ? [{ to: "/recipes", icon: "bi-journal-text", label: "Recipes" }] : []),
-    ...(FEATURE_TEMPLATES ? [{ to: "/templates", icon: "bi-collection", label: "Templates" }] : []),
+    { to: "/lists", icon: "list-checks", label: "Lists" },
+    { to: "/everyday", icon: "repeat-2", label: "Everyday" },
+    ...(FEATURE_KROGER ? [{ to: "/stores", icon: "store", label: "Stores" }] : []),
+    ...(FEATURE_RECIPES ? [{ to: "/recipes", icon: "book-open", label: "Recipes" }] : []),
+    ...(FEATURE_TEMPLATES ? [{ to: "/templates", icon: "layout-template", label: "Templates" }] : []),
   ];
 
   return (
@@ -126,7 +126,7 @@ export default function NavBar() {
                 to={l.to}
                 className={({ isActive }) => "lm-nav__link" + (isActive ? " active" : "")}
               >
-                <i className={`bi ${l.icon}`} aria-hidden="true" />
+                <svg width="20" height="20" aria-hidden="true"><use href={`/navigation.svg#${l.icon}`} /></svg>
                 <span>{l.label}</span>
               </NavLink>
             ))}
@@ -136,7 +136,7 @@ export default function NavBar() {
         <span className="lm-nav__spacer" />
 
         <div className="lm-nav__actions">
-          {user && <NavLink className="nav-help" to="/help" aria-label="Help" title="Help"><i className="bi bi-question-circle" /></NavLink>}
+          {user && <NavLink className="nav-help" to="/help" aria-label="Help" title="Help"><svg width="20" height="20" aria-hidden="true"><use href="/navigation.svg#circle-help" /></svg></NavLink>}
           <ThemeToggle />
           {user ? (
             <UserMenu user={user} onLogout={onLogout} />

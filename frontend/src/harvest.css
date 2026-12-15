@@ -85,7 +85,7 @@ body :is(.app-main--nav,.auth-panel,.market-book) .btn.btn-primary:hover { backg
 }
 .workspace-items.tiles .lm-item:not(.is-editing) .lm-item__actions { grid-area:3/1/4/-1; justify-content:flex-end; border-top:1px solid var(--border); }
 .workspace-items.tiles .lm-item__main :is(.grocery-symbol,.lm-item__thumb) {
-  display:grid; place-items:center; margin:auto; width:88px; height:88px; border-radius:50%; object-fit:contain;
+  display:grid; place-items:center; margin:auto; width:64px; height:64px; border-radius:10px; object-fit:contain;
 }
 .workspace-items.tiles .grocery-symbol svg { width:64px; height:64px; }
 .workspace-items.tiles .lm-item__body :is(.lm-item__row-top,.lm-item__row-pills,.lm-item__meta) { display:flex; flex-wrap:wrap; white-space:normal; gap:4px; }
@@ -97,7 +97,7 @@ body :is(.app-main--nav,.auth-panel,.market-book) .btn.btn-primary:hover { backg
   .grocery-workspace .workspace-items.tiles { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
   .workspace-items.tiles .lm-item:not(.is-editing) { padding:10px; border-radius:16px; }
   .workspace-items.tiles .lm-item .lm-item__name { font-size:16px; }
-  .workspace-items.tiles .lm-item .lm-item__main .grocery-symbol { width:72px; height:72px; }
+  .workspace-items.tiles .lm-item .lm-item__main .grocery-symbol { width:56px; height:56px; }
 }
 @media(prefers-reduced-motion:no-preference) {
   .aisle-tools button, .tiles .grocery-symbol { transition:transform .18s ease, background-color .18s ease; }
@@ -196,12 +196,25 @@ body :is(.app-main--nav,.auth-panel,.market-book) .btn.btn-primary:hover { backg
 .lm-item__row-pills .pack-size::after { content:"·"; margin-inline:6px 2px; color:var(--text-secondary); }
 .shopping-note { font-size:14px; line-height:1.4; color:var(--text-secondary); white-space:normal; overflow-wrap:anywhere; }
 .workspace-items .lm-item .lm-item__qty { font-size:14px; white-space:nowrap; color:var(--text); font-weight:600; }
-.workspace-items.tiles .lm-item .grocery-symbol svg { width:62%; height:62%; }
+
 @media(max-width:600px) {
   .aisle-tools { flex-direction:column-reverse; align-items:stretch; }
   .aisle-tools .view-switch button { flex:1; justify-content:center; }
   .workspace-items:not(.tiles) .lm-item:not(.is-editing) .grocery-symbol {
-    display:grid; width:34px; height:34px; border-radius:10px;
+    display:grid; width:36px; height:36px; border-radius:10px;
   }
   .workspace-items:not(.tiles) .lm-item:not(.is-editing) .lm-item__name { white-space:normal; overflow-wrap:anywhere; }
+}
+
+.grocery-symbol svg, .workspace-items.tiles .lm-item .grocery-symbol svg { width:100%; height:100%; }
+.workspace-items:not(.tiles) .grocery-symbol { width:36px; height:36px; }
+.lm-shop-card .grocery-symbol { width:40px; height:40px; }
+.icon-picker { display:grid; grid-template-columns:36px minmax(0,1fr); align-items:center; gap:4px 8px; }
+.icon-picker small { grid-column:1/-1; color:var(--text-secondary); font-size:12px; }
+.icon-picker .form-select { min-width:0; }
+@media(min-width:768px) and (max-width:960px) {
+  .shop-nav .lm-nav__link svg { display:none; }
+}
+@media(max-width:490px) {
+  .workspace-items:not(.tiles) .lm-item .lm-item__thumb { display:block; width:36px; height:36px; }
 }
