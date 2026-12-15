@@ -29,6 +29,29 @@ from app.permissions import can_write
 log = logging.getLogger(__name__)
 router = APIRouter(prefix="/recipes", tags=["recipes"])
 
+_SIZE_RE = re.compile(
+    r"(\d+(?:\.\d+)?)\s*(g|grams?|kg|kilograms?|ml|milliliters?|l|liters?|oz|ounces?|lb|lbs|pounds?|gal|gallons?)",
+    re.IGNORECASE,
+)
+_UNITS = {
+    "gram": "g", "kilogram": "kg", "milliliter": "ml", "liter": "l",
+    "ounce": "oz", "pound": "lb", "gallon": "gal",
+}
+
+
+def _ingredient_fields(name, measure, original):
+    note = (original or "").strip()
+    size = _SIZE_RE.fullmatch(measure or "")
+    if size and 0 < float(size[1]) < 1000000:
+        unit = size[2].lower().rstrip("s")
+        repeated = f"{measure} {name}".casefold()
+        return dict(quantity=1, weight_value=float(size[1]), weight_unit=_UNITS.get(unit, unit),
+                    description=None if note.casefold() == repeated else note or None)
+    if re.search(r"\b(?:cups?|tsp|tbsp|teaspoons?|tablespoons?)\b", measure or "", re.I):
+        return dict(quantity=1, description=note or f"{measure} {name}")
+    return dict(quantity=_parse_quantity(measure), description=note or None)
+
+
 # Pull the leading integer / simple fraction out of a measure string.
 # Examples: "2 cups" -> 2, "1/2 tsp" -> 0.5, "1 1/2 tbsp" -> 1.5, "3" -> 3
 # Note: alternatives are ordered most-specific first so that "3/4" wins
@@ -146,13 +169,11 @@ async def add_to_list(
         if len(name) > 100:
             name = name[:100]
         measure = (ing.get("measure") or "").strip() or None
-        qty = _parse_quantity(measure)
         canonical, _display, hint = auto_categorize(name)
         item = ListItem(
             name=name,
-            quantity=qty,
+            **_ingredient_fields(name, measure, ing.get("original")),
             list_id=list_id,
-            description=ing.get("original") or None,
             category=canonical,
             subcategory=hint,
         )

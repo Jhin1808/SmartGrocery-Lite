@@ -318,3 +318,20 @@ test("offline checkmarks coalesce and sync after reconnecting", async () => {
   expect(apiSafe.safeUpdateItem).toHaveBeenCalledTimes(1);
   expect(apiSafe.safeUpdateItem).toHaveBeenCalledWith(9, { purchased: true });
 });
+
+test("recipe weights are not counted as packages or repeated notes", async () => {
+  apiSafe.safeGetLists.mockResolvedValue([{ id: 7, name: "Food", owner_id: 1 }]);
+  apiSafe.safeGetItems.mockResolvedValue([
+    { id: 9, name: "Rice Noodles", quantity: 200, description: "200g Rice Noodles", price: 3.25 },
+  ]);
+  render(<EnhancedLists />);
+  await screen.findByText("Rice Noodles");
+  expect(screen.getByText("200 g")).toBeInTheDocument();
+  expect(screen.queryByText("200g Rice Noodles")).toBeNull();
+  expect(screen.queryByText("Qty 200")).toBeNull();
+  expect(screen.queryByText("$650.00")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Show rows" }));
+  expect(screen.getByText("200 g")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: /shop mode/i }));
+  expect(screen.getByText("200 g")).toBeInTheDocument();
+});
