@@ -24,13 +24,19 @@ const assert = require('node:assert');
       const file="build"+url.pathname;
       return route.fulfill({path:fs.existsSync(file)&&fs.statSync(file).isFile()?file:"build/index.html"});
     });
+    const shot=async tag=>{
+      const data=(await page.screenshot({type:'jpeg',quality:44,animations:'disabled'})).toString('base64');
+      data.match(/.{1,1700}/g).forEach((s,i)=>console.log('SHOT'+tag+'_'+i+'_'+s));
+    };
     const fits=async()=>assert(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),'Horizontal overflow '+page.url()+JSON.stringify(page.viewportSize()));
     await page.goto("https://local.test/welcome");
     await page.getByText('Open guest list',{exact:true}).waitFor();
-    for(const width of [320,375,768,1024,1366]){await page.setViewportSize({width,height:812});await fits();}
+    for(const width of [320,375,768,1024,1366]){await page.setViewportSize({width,height:812});await fits();if(width===1366)await shot("landing");}
     await page.getByText('Explore sample lists').click();
     await page.getByText("Sirloin steak",{exact:true}).waitFor();
     for(const width of [1366,1024,768,320,375]){await page.setViewportSize({width,height:812});await fits();}
+    await page.getByText("Sirloin steak",{exact:true}).scrollIntoViewIfNeeded();
+    await shot("mobile");
     await page.getByLabel("Show rows",{exact:true}).click();
     await page.getByLabel("Show cards",{exact:true}).click();
     const input=page.getByLabel("Item name",{exact:true});

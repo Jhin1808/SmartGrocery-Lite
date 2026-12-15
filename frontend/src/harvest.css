@@ -115,3 +115,28 @@ body :is(.app-main--nav,.auth-panel,.market-book) .btn.btn-primary:hover { backg
 @media(max-width:360px) {
   .storefront .market-start .market-art { width:26vw; right:12px; }
 }
+
+[data-theme=dark] .storefront.market-entry .auth-panel :is(a:not(.btn), .lm-tab.is-active) { color:#ff997f; }
+.storefront.market-entry .auth-panel .btn-primary:enabled:hover { background:#982912; }
+.app-main--nav :is(.help-page,.profile-page,.store-page,.discover-page,.everyday-page) :is(.lm-hero,.everyday-heading) {
+  padding:clamp(18px,3vw,36px); border-radius:24px; background:#191815; color:#fff8ed;
+}
+.app-main--nav :is(.help-page,.profile-page,.store-page,.discover-page,.everyday-page) :is(.lm-hero,.everyday-heading) h1 {
+  color:inherit; font-weight:750 !important; letter-spacing:-.055em !important;
+}
+.app-main--nav :is(.help-page,.profile-page,.store-page,.discover-page,.everyday-page) :is(.lm-hero,.everyday-heading) p {
+  color:#e0d7cd; max-width:56ch; margin:8px 0 0;
+}
+.app-main--nav .everyday-tabs button[aria-pressed=true], .app-main--nav .profile-grid .lm-tab.is-active {
+  border-radius:30px; padding-inline:16px; background:var(--text); color:var(--surface); box-shadow:none;
+}
+.app-main--nav .everyday-tabs { border:0; gap:4px; flex-wrap:wrap; }
+.app-main--nav :is(.everyday-page .everyday-paper,.store-search,.help-topics,.discover-page .lm-card,.lm-recipe-card) { border-radius:20px; }
+.app-main--nav .help-topics summary { padding:8px 0; font-weight:650; }
+.app-main--nav .help-topics details[open] summary { color:var(--color-primary); }
+@media(min-width:850px) {
+  .app-main--nav :is(.help-page,.store-page,.everyday-page,.discover-page) :is(.lm-hero,.everyday-heading) {
+    background:#191815 url("./vine.svg") no-repeat right 32px center / 22% auto;
+    padding-right:30%;
+  }
+}
