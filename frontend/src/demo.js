@@ -47,7 +47,7 @@ let state = null;
 const subscribers = new Set();
 
 function buildInitialState() {
-  return { lists: SAMPLE_LISTS.map(list => ({ ...list })), itemsByList: { 1: ["Sirloin steak","Avocados","Sourdough bread","Whole milk","Carrots","Brown rice","Greek yogurt"].map((name,i)=>({id:i+1,list_id:1,name,quantity:i===1?3:1,purchased:i>=5})) }, shares: [] };
+  return { lists: SAMPLE_LISTS.map(list => ({ ...list })), itemsByList: { 1: ["Sirloin steak","Avocados","Sourdough bread","Whole milk","Carrots","Brown rice","Greek yogurt","Rice Noodles"].map((name,i)=>({id:i+1,list_id:1,name,quantity:i===1?3:1,purchased:i===5||i===6,...(i===7?{weight_value:200,weight_unit:"g"}:{})})) }, shares: [] };
 }
 
 function restore() {
@@ -134,6 +134,9 @@ export function demoAddItem(listId, patch) {
     name: patch.name,
     category: patch.category,
     quantity: Number(patch.quantity || 1),
+    weight_value: patch.weight_value,
+    weight_unit: patch.weight_unit,
+    price: patch.price,
     expiry: patch.expiry || null,
     description: patch.description || "",
     purchased: false,

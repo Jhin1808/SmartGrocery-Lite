@@ -37,9 +37,9 @@ const assert = require('node:assert');
     await page.getByLabel("Show rows",{exact:true}).click();
     await page.getByLabel("Show cards",{exact:true}).click();
     const input=page.getByLabel("Item name",{exact:true});
-    await input.fill("200g Rice Noodles");await input.press("Enter");
+    await input.fill("2 x 500g Spaghetti");await input.press("Enter");
     await page.getByText("Rice Noodles",{exact:true}).waitFor({timeout:5000});
-    await page.getByText("200 g",{exact:true}).waitFor({timeout:5000});
+    await page.getByText("500 g",{exact:true}).waitFor({timeout:5000});
     for(const width of [320,375,768,1366]){
       await page.setViewportSize({width,height:812});
       for(const view of ["Show cards","Show rows"]){
