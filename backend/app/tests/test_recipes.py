@@ -228,3 +228,13 @@ def test_add_to_list_empty_recipe(client, test_user):
     body = r.json()
     assert body["added"] == 0
     assert body["skipped"] == []
+
+
+def test_recipe_sizes_are_not_package_counts():
+    from app.routers.recipes import _ingredient_fields
+
+    fields = _ingredient_fields("Rice Noodles", "200g", "200g Rice Noodles")
+    assert fields == dict(quantity=1, weight_value=200, weight_unit="g", description=None)
+    assert _ingredient_fields("Milk", "1.5 liters", "Organic")["description"] == "Organic"
+    assert _ingredient_fields("Limes", "3", "3 Limes")["quantity"] == 3
+    assert _ingredient_fields("Flour", "2 cups", "2 cups Flour")["quantity"] == 1
