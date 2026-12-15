@@ -42,6 +42,7 @@ function AppShell() {
   }, []);
 
   const location = useLocation();
+  if (location.pathname === "/welcome") return <Suspense fallback={null}><AuthTabs /></Suspense>;
   if (user && demoMode && location.pathname !== "/reset") {
     return (
       <div className="app-shell">

@@ -225,8 +225,8 @@ export default function EnhancedAuthTabs() {
         <div className="market-brand"><BrandMark size={36} />ToBuyLists</div>
         <section className="market-guest" aria-labelledby="auth-demo-title">
           <h2 id="auth-demo-title">Groceries,<br /><em>together.</em></h2>
-          <p id="auth-demo-description">Start with a note or add one item at a time. No sign-in or account needed.</p>
-          <button type="button" className="btn btn-primary" onClick={tryDemo}
+          <p id="auth-demo-description">Paste your grocery notes, sort by aisle, and check things off as you shop. No sign-in or account needed.</p>
+          <button type="button" className="btn btn-primary" onClick={() => navigate("/lists")}
             disabled={demoLoading || loginLoading || registerLoading}
             aria-describedby="auth-demo-description auth-demo-reset">
             {demoLoading ? <><span className="lm-spinner" /> Opening your list…</> : <>Open guest list <i className="bi bi-arrow-right" aria-hidden="true" /></>}
@@ -236,9 +236,11 @@ export default function EnhancedAuthTabs() {
         </section>
 
 
-        <img className="market-art" alt="" src="/market.svg" width="520" height="240" />
+        <img className="market-art" alt="" src="/vine.svg" width="520" height="240" />
       </section>
       <section className="auth-panel" aria-label="Your account">
+        <a className="btn btn-primary mb-3" href="/lists">Explore sample lists</a>
+        <fieldset disabled inert="">
         {pendingDemo() && <p className="auth-kept-draft" role="status">Your guest list is waiting. Sign in or create an account to save it.</p>}
         <div className="auth-account-actions">
           <div className="lm-tabs" role="group" aria-label="Account action">
@@ -428,6 +430,7 @@ export default function EnhancedAuthTabs() {
             </div>
           </form>
         )}
+        </fieldset>
       </section>
     </div>
   );

@@ -7,10 +7,7 @@ function getInitial() {
     const stored = localStorage.getItem(STORAGE_KEY);
     if (stored === "light" || stored === "dark") return stored;
   } catch {}
-  if (typeof window !== "undefined" && window.matchMedia) {
-    return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-  }
-  return "light";
+  return "dark";
 }
 
 export default function ThemeToggle({ className = "" }) {
@@ -22,7 +19,7 @@ export default function ThemeToggle({ className = "" }) {
     el.setAttribute("data-theme", theme);
     el.setAttribute("data-bs-theme", theme);
     const meta = document.querySelector('meta[name="theme-color"]:not([media])');
-    if (meta) meta.setAttribute("content", theme === "dark" ? "#0c0a09" : "#0d9488");
+    if (meta) meta.setAttribute("content", theme === "dark" ? "#0c0a09" : "#faf7f0");
   }, [theme]);
 
   const toggle = () => setTheme((t) => (t === "dark" ? "light" : "dark"));
