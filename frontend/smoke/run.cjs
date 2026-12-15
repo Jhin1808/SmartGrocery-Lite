@@ -36,6 +36,7 @@ const assert = require('node:assert');
     await page.getByText("Sirloin steak",{exact:true}).waitFor();
     for(const width of [1366,1024,768,320,375]){await page.setViewportSize({width,height:812});await fits();}
     await page.getByText("Sirloin steak",{exact:true}).scrollIntoViewIfNeeded();
+    assert(await page.locator('.tiles .lm-item__main').first().evaluate(el=>getComputedStyle(el).flexDirection==='column'));
     await shot("mobile");
     await page.getByLabel("Show rows",{exact:true}).click();
     await page.getByLabel("Show cards",{exact:true}).click();
