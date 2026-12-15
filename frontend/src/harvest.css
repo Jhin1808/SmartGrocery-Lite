@@ -161,3 +161,27 @@ body :is(.app-main--nav,.auth-panel,.market-book) .btn.btn-primary:hover { backg
 .trip-estimate small { grid-column: 1 / -1; font-size: 12px; }
 .trip-estimate div:last-of-type { text-align: right; }
 .trip-estimate div:nth-child(2) { text-align: center; }
+
+.trip-budget, .trip-notice {
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.trip-budget summary { cursor: pointer; font-weight: 650; padding: 4px 0; }
+.trip-budget summary span { color: var(--color-primary); margin-left: 8px; }
+.trip-budget p { color: var(--text-secondary); margin: 10px 0; }
+.trip-budget form, .trip-budget > div, .trip-notice {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 8px;
+}
+.trip-budget form { align-items: end; }
+.trip-budget label { flex: 1 1 135px; min-width: 0; }
+.trip-budget h3 { font-size: 17px; margin: 16px 0 4px; }
+.trip-budget > div { border-top: 1px solid var(--border); }
+.trip-notice { background: var(--color-primary-soft); color: var(--text); }
