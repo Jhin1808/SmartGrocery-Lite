@@ -140,3 +140,24 @@ body :is(.app-main--nav,.auth-panel,.market-book) .btn.btn-primary:hover { backg
     padding-right:30%;
   }
 }
+
+.trip-estimate {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  padding: 12px 14px;
+  background: var(--surface-sunken);
+  border-radius: 14px;
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.trip-estimate strong {
+  display: block;
+  color: var(--text);
+  font-size: clamp(15px, 3vw, 19px);
+  overflow-wrap: anywhere;
+}
+.trip-estimate small { grid-column: 1 / -1; font-size: 12px; }
+.trip-estimate div:last-of-type { text-align: right; }
+.trip-estimate div:nth-child(2) { text-align: center; }
