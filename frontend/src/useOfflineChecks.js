@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { safeUpdateItem } from "../apiSafe";
+import { safeUpdateItem } from "./apiSafe";
 
 function readQueue(prefix) {
   const rows = [];
@@ -39,7 +39,10 @@ export function useOfflineChecks(userId, setItems) {
   }, [prefix]);
 
   useEffect(() => {
-    if (!userId || !online || !queue.length || failed) return;
+    if (!userId || !online || !queue.length || failed) {
+      setSyncing(false);
+      return;
+    }
     let active = true;
     async function flush() {
       setSyncing(true);
