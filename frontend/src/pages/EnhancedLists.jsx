@@ -473,6 +473,10 @@ export default function EnhancedLists({ requestedId, onNavigate }) {
   const [hidePurchased, setHidePurchased] = useState(true);
   const [showDetails, setShowDetails] = useState(false);
   const [scannerOpen, setScannerOpen] = useState(false);
+  const [tiles, setTiles] = useState(() => {
+    try { return localStorage.getItem("grocery-view") !== "rows"; }
+    catch { return true; }
+  });
   const [categoryFilter, setCategoryFilter] = useState(null);
   const [toasts, setToasts] = useState([]);
   const [confirmDel, setConfirmDel] = useState(null);
@@ -1344,6 +1348,26 @@ export default function EnhancedLists({ requestedId, onNavigate }) {
                   }} />
                 )}
                 {!!selectedItems.length && (
+                  <div className="aisle-tools">
+                      <div className="aisle-strip" role="group" aria-label="Filter by department">
+                        <button type="button" aria-pressed={!categoryFilter} onClick={() => setCategoryFilter(null)}>All items</button>
+                        {groupGroceries(selectedItems).map(({ id, label, items }) => (
+                          <button type="button" key={id} aria-pressed={categoryFilter === id}
+                            onClick={() => setCategoryFilter(categoryFilter === id ? null : id)}>
+                            {label} <small>{items.length}</small>
+                          </button>
+                        ))}
+                      </div>
+                      <button type="button" aria-label={tiles ? "Show rows" : "Show cards"}
+                        title={tiles ? "Show rows" : "Show cards"} onClick={() => {
+                          setTiles(!tiles);
+                          try { localStorage.setItem("grocery-view", tiles ? "rows" : "cards"); } catch {}
+                        }}>
+                        <i aria-hidden="true" className={tiles ? "bi bi-list-ul" : "bi bi-grid"} />
+                      </button>
+                  </div>
+                )}
+                {!!selectedItems.length && (
                   <div className="trip-find">
                     <input type="search" className="form-control" placeholder="Search items" aria-label="Search items"
                       value={filters[selectedId] || ""} onChange={e => setFilter(selectedId, e.target.value)} />
@@ -1395,7 +1419,7 @@ export default function EnhancedLists({ requestedId, onNavigate }) {
                       : shoppingMode ? "Return to the full list to add groceries." : "Type an item above or paste a list from your notes."}</p>
                   </div>
                 ) : !shoppingMode ? (
-                  <div className="workspace-items">
+                  <div className={tiles ? "workspace-items tiles" : "workspace-items"}>
                     {viewItems.map((item) => {
                       const isEd = editing.has(item.id);
                       const draft = editDrafts[item.id] || {};

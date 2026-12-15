@@ -225,7 +225,7 @@ export default function EnhancedAuthTabs() {
         <div className="market-brand"><BrandMark size={36} />ToBuyLists</div>
         <section className="market-guest" aria-labelledby="auth-demo-title">
           <h2 id="auth-demo-title">Groceries,<br /><em>together.</em></h2>
-          <p id="auth-demo-description">Start with a note or add one item at a time. No sign-in or account needed.</p>
+          <p id="auth-demo-description">Paste your grocery notes, sort by aisle, and check things off as you shop. No sign-in or account needed.</p>
           <button type="button" className="btn btn-primary" onClick={tryDemo}
             disabled={demoLoading || loginLoading || registerLoading}
             aria-describedby="auth-demo-description auth-demo-reset">
@@ -236,7 +236,7 @@ export default function EnhancedAuthTabs() {
         </section>
 
 
-        <img className="market-art" alt="" src="/market.svg" width="520" height="240" />
+        <img className="market-art" alt="" src="/vine.svg" width="520" height="240" />
       </section>
       <section className="auth-panel" aria-label="Your account">
         {pendingDemo() && <p className="auth-kept-draft" role="status">Your guest list is waiting. Sign in or create an account to save it.</p>}

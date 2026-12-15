@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 240">
+<defs>
+ <radialGradient id="skin" cx=".32" cy=".28" r=".74"><stop stop-color="#ff8971"/><stop offset=".25" stop-color="#ff4927"/><stop offset=".64" stop-color="#dd1d04"/><stop offset=".95" stop-color="#800e05"/><stop offset="1" stop-color="#ad2210"/></radialGradient>
+ <linearGradient id="leaf" x2=".5" y2="1"><stop stop-color="#cbe353"/><stop offset=".6" stop-color="#608023"/><stop offset="1" stop-color="#294513"/></linearGradient>
+ <filter id="blur"><feGaussianBlur stdDeviation="4"/></filter>
+ <g id="fruit">
+  <ellipse rx="90" ry="83" fill="url(#skin)"/>
+  <path d="M-67 -27Q-46 -62 -16 -55Q-48 -43 -52 -19Z" fill="white" opacity=".43" filter="url(#blur)"/>
+  <ellipse cx="13" cy="-53" rx="34" ry="10" opacity=".5" filter="url(#blur)"/>
+  <path fill="url(#leaf)" d="M10 -65Q-19 -85 -45 -64Q-22 -69 1 -55Q-27 -55 -30 -26Q-13 -44 13 -51Q42 -50 48 -24Q50 -50 28 -58Q58 -68 71 -51Q59 -76 24 -69L42 -95Q22 -91 10 -65"/>
+  <g fill="white" opacity=".55"><circle cx="-60" cy="6" r="2"/><circle cx="-55" cy="10" r="1"/><circle cx="-43" cy="-33" r="4"/></g>
+ </g>
+</defs>
+<use href="#fruit" transform="translate(224 91) rotate(-10) scale(.82)"/>
+<use href="#fruit" transform="translate(104 149) rotate(24) scale(.96)"/>
+<use href="#fruit" transform="translate(414 127) rotate(-27) scale(.72)"/>
+<use href="#fruit" transform="translate(306 153) rotate(-21)"/>
+<path d="M151 104Q196 43 227 42Q261 43 298 89M230 42Q293 -18 394 84M310 25L366 6" fill="none" stroke="url(#leaf)" stroke-width="9" stroke-linecap="round"/>
+</svg>
