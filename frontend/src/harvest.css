@@ -185,3 +185,23 @@ body :is(.app-main--nav,.auth-panel,.market-book) .btn.btn-primary:hover { backg
 .trip-budget h3 { font-size: 17px; margin: 16px 0 4px; }
 .trip-budget > div { border-top: 1px solid var(--border); }
 .trip-notice { background: var(--color-primary-soft); color: var(--text); }
+
+.aisle-tools .view-switch { display:flex; gap:3px; flex-shrink:0; }
+.aisle-tools .view-switch button { display:flex; align-items:center; gap:6px; padding:0 12px; }
+.pack-size, .shop-count {
+  color:var(--text); font-weight:650; font-size:14px;
+  font-variant-numeric:tabular-nums; white-space:nowrap;
+}
+.lm-item__row-pills .pack-size { order:-1; }
+.lm-item__row-pills .pack-size::after { content:"·"; margin-inline:6px 2px; color:var(--text-secondary); }
+.shopping-note { font-size:14px; line-height:1.4; color:var(--text-secondary); white-space:normal; overflow-wrap:anywhere; }
+.workspace-items .lm-item .lm-item__qty { font-size:14px; white-space:nowrap; color:var(--text); font-weight:600; }
+.workspace-items.tiles .lm-item .grocery-symbol svg { width:62%; height:62%; }
+@media(max-width:600px) {
+  .aisle-tools { flex-direction:column-reverse; align-items:stretch; }
+  .aisle-tools .view-switch button { flex:1; justify-content:center; }
+  .workspace-items:not(.tiles) .lm-item:not(.is-editing) .grocery-symbol {
+    display:grid; width:34px; height:34px; border-radius:10px;
+  }
+  .workspace-items:not(.tiles) .lm-item:not(.is-editing) .lm-item__name { white-space:normal; overflow-wrap:anywhere; }
+}

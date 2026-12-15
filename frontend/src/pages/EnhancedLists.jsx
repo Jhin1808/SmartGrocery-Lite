@@ -19,7 +19,7 @@ import {
 import { FEATURE_CATALOG } from "../api";
 import CategoryBadge from "../components/CategoryBadge";
 import GroceryIcon from "../components/GroceryIcon";
-import WeightDisplay from "../components/WeightDisplay";
+import { displayItem, parseSize, sizeLabel } from "../itemSize";
 import PriceDisplay from "../components/PriceDisplay";
 import ItemTypeahead from "../components/ItemTypeahead";
 import BarcodeScanner from "../components/BarcodeScanner";
@@ -482,8 +482,7 @@ export default function EnhancedLists({ requestedId, onNavigate }) {
   const [savedLists, setItemsByList] = useState({});
   const offline = useOfflineChecks(me?.id, setItemsByList);
   const itemsByList = useMemo(() => {
-    if (!offline.queue.length) return savedLists;
-    const result = { ...savedLists };
+    const result = Object.fromEntries(Object.entries(savedLists).map(([id, rows]) => [id, rows.map(displayItem)]));
     for (const row of offline.queue) {
       if (result[row.list]) result[row.list] = result[row.list].map(item =>
         item.id === row.id ? { ...item, purchased: row.purchased } : item);
@@ -515,8 +514,11 @@ export default function EnhancedLists({ requestedId, onNavigate }) {
   const [showDetails, setShowDetails] = useState(false);
   const [scannerOpen, setScannerOpen] = useState(false);
   const [tiles, setTiles] = useState(() => {
-    try { return localStorage.getItem("grocery-view") !== "rows"; }
-    catch { return true; }
+    try {
+      const view = localStorage.getItem("grocery-view");
+      if (view) return view === "cards";
+    } catch {}
+    return window.innerWidth >= 768;
   });
   const [categoryFilter, setCategoryFilter] = useState(null);
   const [toasts, setToasts] = useState([]);
@@ -602,7 +604,9 @@ export default function EnhancedLists({ requestedId, onNavigate }) {
   const pendingItems = (id) => (itemsByList[id]?.filter((i) => !i.purchased).length ?? 0);
   const selectedItems = itemsByList[selectedId] || [];
   const normalizeName = value => (value || "").normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase();
-  const draftName = normalizeName(drafts[selectedId]?.name);
+  const currentDraft = drafts[selectedId];
+  const measured = !currentDraft?.weight_value && parseSize(currentDraft?.name || "");
+  const draftName = normalizeName(measured?.name || currentDraft?.name);
   const duplicate = draftName && selectedItems.find(item => normalizeName(item.name) === draftName);
   const [confirmedDraft, setConfirmedDraft] = useState(null);
   const purchasedCount = selectedItems.filter((item) => item.purchased).length;
@@ -756,14 +760,14 @@ export default function EnhancedLists({ requestedId, onNavigate }) {
     try {
       setAdding(true);
       const payload = {
-        name: nm,
-        quantity: Number(draft.quantity || 1),
+        name: measured?.name || nm,
+        quantity: Number(draft.quantity || 1) > 1 ? Number(draft.quantity) : measured?.quantity || 1,
         expiry: draft.expiry ? draft.expiry : null,
         description: draft.description ? draft.description : undefined,
         category: draft.category || undefined,
         subcategory: draft.subcategory || undefined,
-        weight_value: draft.weight_value != null && draft.weight_value !== "" ? Number(draft.weight_value) : undefined,
-        weight_unit: draft.weight_unit || undefined,
+        weight_value: measured?.weight_value || (draft.weight_value != null && draft.weight_value !== "" ? Number(draft.weight_value) : undefined),
+        weight_unit: measured?.weight_unit || draft.weight_unit || undefined,
         brand: draft.brand || undefined,
         barcode: draft.barcode || undefined,
         product_image_url: draft.product_image_url || undefined,
@@ -803,7 +807,7 @@ export default function EnhancedLists({ requestedId, onNavigate }) {
 
   const startEdit = (it) => {
     setEditing((s) => new Set(s).add(it.id));
-    setEditDrafts((d) => ({ ...d, [it.id]: { name: it.name, quantity: it.quantity, expiry: it.expiry || "", description: it.description || "" } }));
+    setEditDrafts((d) => ({ ...d, [it.id]: { name: it.name, quantity: it.quantity, expiry: it.expiry || "", description: it.description || "", size: sizeLabel(it), originalSize: sizeLabel(it) } }));
   };
   const cancelEdit = (id) => {
     setEditing((s) => { const n = new Set(s); n.delete(id); return n; });
@@ -816,8 +820,17 @@ export default function EnhancedLists({ requestedId, onNavigate }) {
       pushToast({ message: "Enter a name and a whole quantity of at least 1.", variant: "danger" });
       return;
     }
+    const size = parseSize(draft.size.trim() + " item");
+    if (draft.size.trim() && !size && draft.size !== draft.originalSize) {
+      pushToast({ message: "Enter a size such as 200 g or 1.5 L.", variant: "danger" });
+      return;
+    }
     const patch = { name: draft.name.trim(), quantity: Number(draft.quantity), expiry: draft.expiry ? draft.expiry : null, description: typeof draft.description === "string" ? draft.description : undefined };
     try {
+      if (size || draft.size !== draft.originalSize) {
+        patch.weight_value = size?.weight_value ?? null;
+        patch.weight_unit = size?.weight_unit ?? null;
+      }
       const updated = await safeUpdateItem(id, patch);
       setItemsByList((m) => ({ ...m, [selectedId]: (m[selectedId] || []).map((x) => (x.id === id ? updated : x)) }));
       cancelEdit(id);
@@ -1456,13 +1469,20 @@ export default function EnhancedLists({ requestedId, onNavigate }) {
                           </button>
                         ))}
                       </div>
-                      <button type="button" aria-label={tiles ? "Show rows" : "Show cards"}
-                        title={tiles ? "Show rows" : "Show cards"} onClick={() => {
-                          setTiles(!tiles);
-                          try { localStorage.setItem("grocery-view", tiles ? "rows" : "cards"); } catch {}
-                        }}>
-                        <i aria-hidden="true" className={tiles ? "bi bi-list-ul" : "bi bi-grid"} />
-                      </button>
+                      {!shoppingMode && (
+                        <div className="view-switch" role="group" aria-label="List layout">
+                          {["rows", "cards"].map(view => (
+                            <button key={view} type="button" aria-label={"Show " + view} aria-pressed={tiles === (view === "cards")}
+                              onClick={() => {
+                                setTiles(view === "cards");
+                                try { localStorage.setItem("grocery-view", view); } catch {}
+                              }}>
+                              <i aria-hidden="true" className={view === "rows" ? "bi bi-list-ul" : "bi bi-grid"} />
+                              {view === "rows" ? "List" : "Cards"}
+                            </button>
+                          ))}
+                        </div>
+                      )}
                   </div>
                 )}
                 {!!selectedItems.length && (
@@ -1548,7 +1568,9 @@ export default function EnhancedLists({ requestedId, onNavigate }) {
                                 <input
                                   type="text"
                                   className="form-control"
-                                  placeholder="Note"
+                                  placeholder="Size, e.g. 200 g" aria-label="Edit package size"
+                                  value={draft.size || ""} onChange={e => updateEditDraft(item.id, { size: e.target.value })} />
+                                <input type="text" className="form-control" placeholder="Note"
                                   aria-label="Edit item note"
                                   value={draft.description || ""}
                                   onChange={(e) => updateEditDraft(item.id, { description: e.target.value })}
@@ -1576,11 +1598,7 @@ export default function EnhancedLists({ requestedId, onNavigate }) {
                                   </div>
                                   <div className="lm-item__row-pills">
                                     <span className="item-aisle">{department(item)[1]}{item.subcategory ? " · " + item.subcategory : ""}</span>
-                                    <WeightDisplay
-                                      value={item.weight_value}
-                                      unit={item.weight_unit}
-                                      fallback={null}
-                                    />
+                                    {sizeLabel(item) && <span className="pack-size">{sizeLabel(item)}</span>}
                                     <PriceDisplay
                                       price={item.price}
                                       priceSource={item.price_source}
@@ -1591,8 +1609,8 @@ export default function EnhancedLists({ requestedId, onNavigate }) {
                                   {(item.description || item.expiry) && (
                                     <div className="lm-item__meta">
                                       {item.description && (
-                                        <span title={item.description} className="truncate" style={{ maxWidth: 280 }}>
-                                          <i className="bi bi-text-left" /> {item.description}
+                                        <span title={item.description} className="shopping-note">
+                                          {item.description}
                                         </span>
                                       )}
                                       {item.expiry && (
@@ -1631,7 +1649,7 @@ export default function EnhancedLists({ requestedId, onNavigate }) {
                               </>
                             ) : (
                               <>
-                                <span className="lm-item__qty">×{item.quantity}</span>
+                                {(!sizeLabel(item) || item.quantity > 1) && <span className="lm-item__qty">Qty {item.quantity}</span>}
                                 <ExpiryPill expiry={item.expiry} />
                               </>
                             )}
@@ -1695,7 +1713,7 @@ export default function EnhancedLists({ requestedId, onNavigate }) {
                             {item.brand && <span className="lm-shop-card__brand">{item.brand}</span>}
                             <div className="lm-shop-card__pills">
                               {item.subcategory && item.subcategory !== group.label && <span>{item.subcategory}</span>}
-                              <WeightDisplay value={item.weight_value} unit={item.weight_unit} fallback={null} />
+                              {sizeLabel(item) && <span className="pack-size">{sizeLabel(item)}</span>}
                               <PriceDisplay
                                 price={item.price}
                                 priceSource={item.price_source}
@@ -1704,7 +1722,8 @@ export default function EnhancedLists({ requestedId, onNavigate }) {
                               />
                             </div>
                             <div className="lm-shop-card__sub" style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                              <span style={{ color: "var(--text-secondary)", fontSize: 14, fontWeight: 600 }}>Qty {item.quantity}</span>
+                              {(!sizeLabel(item) || item.quantity > 1) && <span className="shop-count">Qty {item.quantity}</span>}
+                              {item.description && <span className="shopping-note">{item.description}</span>}
                               {item.expiry && <span>Expires <time dateTime={item.expiry}>{item.expiry}</time></span>}
                             </div>
                           </div>

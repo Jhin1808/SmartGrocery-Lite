@@ -37,6 +37,18 @@ const assert = require('node:assert');
     await page.getByLabel("Show rows",{exact:true}).click();
     await page.getByLabel("Show cards",{exact:true}).click();
     const input=page.getByLabel("Item name",{exact:true});
+    await input.fill("200g Rice Noodles");await input.press("Enter");
+    await page.getByText("Rice Noodles",{exact:true}).waitFor({timeout:5000});
+    await page.getByText("200 g",{exact:true}).waitFor({timeout:5000});
+    for(const width of [320,375,768,1366]){
+      await page.setViewportSize({width,height:812});
+      for(const view of ["Show cards","Show rows"]){
+        await page.getByLabel(view,{exact:true}).click();
+        await fits();
+      }
+    }
+    await page.reload();
+    await page.locator('[aria-label="Show rows"][aria-pressed=true]').waitFor({timeout:5000});
     await input.fill("Test grocery");await input.press("Enter");
     await page.getByText("Test grocery",{exact:true}).waitFor();
     await page.reload();await page.getByText("Test grocery",{exact:true}).waitFor();
