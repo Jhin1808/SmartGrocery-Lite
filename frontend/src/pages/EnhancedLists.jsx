@@ -1596,7 +1596,7 @@ export default function EnhancedLists({ requestedId, onNavigate }) {
                             <span className="lm-shop-card__name">{item.name}</span>
                             {item.brand && <span className="lm-shop-card__brand">{item.brand}</span>}
                             <div className="lm-shop-card__pills">
-                              <span className="item-aisle">{department(item)[1]}{item.subcategory ? " · " + item.subcategory : ""}</span>
+                              {item.subcategory && item.subcategory !== group.label && <span>{item.subcategory}</span>}
                               <WeightDisplay value={item.weight_value} unit={item.weight_unit} fallback={null} />
                               <PriceDisplay
                                 price={item.price}
@@ -1606,8 +1606,8 @@ export default function EnhancedLists({ requestedId, onNavigate }) {
                               />
                             </div>
                             <div className="lm-shop-card__sub" style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                              <span><i className="bi bi-123" /> Qty {item.quantity}</span>
-                              {item.expiry && <span><i className="bi bi-calendar3" /> {item.expiry}</span>}
+                              <span style={{ color: "var(--text-secondary)", fontSize: 14, fontWeight: 600 }}>Qty {item.quantity}</span>
+                              {item.expiry && <span>Expires <time dateTime={item.expiry}>{item.expiry}</time></span>}
                             </div>
                           </div>
                         </div>

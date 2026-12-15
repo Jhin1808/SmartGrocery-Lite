@@ -142,6 +142,9 @@ test("shopping progress counts purchased items even when they are hidden", async
   render(<EnhancedLists />);
   await screen.findByText("Milk");
   fireEvent.click(screen.getByRole("button", { name: /shop mode/i }));
+  const milk = screen.getByText("Milk").closest(".lm-shop-card");
+  expect(within(milk).getByText("Qty 1")).toBeInTheDocument();
+  expect(milk.querySelector(".bi-123")).toBeNull();
   expect(screen.getByText("1 of 2 checked off")).toBeInTheDocument();
   expect(screen.getByRole("progressbar", { name: /shopping progress/i })).toHaveAttribute("aria-valuenow", "50");
   expect(screen.queryByText("Bread")).not.toBeInTheDocument();
